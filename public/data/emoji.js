@@ -1,0 +1,48 @@
+/* قعدة — ألغاز الإيموجي: الصورة هي السؤال. كل الأسئلة عربي + إنجليزي */
+(window.Q3DA_CATS = window.Q3DA_CATS || []).push(
+  {
+    id: 'emoji-rebus', name: 'خمن من الإيموجي', icon: '🧩', color: '#7c3aed', group: 'ترفيه',
+    desc: 'فيلم أو مسلسل أو شخصية من الإيموجي — الصورة هي السؤال',
+    qs: [
+      { emoji: '🦁👑', q: 'خمن الفيلم من الإيموجي', a: 'الأسد الملك', en: { q: 'Guess the movie from the emojis', a: 'The Lion King' } },
+      { emoji: '🚢🧊💔', q: 'خمن الفيلم من الإيموجي', a: 'تايتانيك', en: { q: 'Guess the movie from the emojis', a: 'Titanic' } },
+      { emoji: '🕷️🕸️🧑', q: 'خمن الفيلم من الإيموجي', a: 'سبايدرمان', en: { q: 'Guess the movie from the emojis', a: 'Spider-Man' } },
+      { emoji: '🦇🌃🦸', q: 'خمن الفيلم من الإيموجي', a: 'باتمان', en: { q: 'Guess the movie from the emojis', a: 'Batman' } },
+      { emoji: '🐟🔍🌊', q: 'خمن الفيلم من الإيموجي', a: 'البحث عن نيمو', en: { q: 'Guess the movie from the emojis', a: 'Finding Nemo' } },
+      { emoji: '🧸🤠🚀', q: 'خمن الفيلم من الإيموجي', a: 'حكاية لعبة', en: { q: 'Guess the movie from the emojis', a: 'Toy Story' } },
+      { emoji: '🦖🏞️🧬', q: 'خمن الفيلم من الإيموجي', a: 'الحديقة الجوراسية', en: { q: 'Guess the movie from the emojis', a: 'Jurassic Park' } },
+      { emoji: '🧙‍♂️⚡👓', q: 'خمن الفيلم من الإيموجي', a: 'هاري بوتر', en: { q: 'Guess the movie from the emojis', a: 'Harry Potter' } },
+      { emoji: '🩸🔪🧪', q: 'خمن المسلسل من الإيموجي', a: 'ديكستر', en: { q: 'Guess the series from the emojis', a: 'Dexter' } },
+      { emoji: '🐉👑❄️', q: 'خمن المسلسل من الإيموجي', a: 'جيم أوف ثرونز', en: { q: 'Guess the series from the emojis', a: 'Game of Thrones' } },
+      { emoji: '🐢🥷🍕', q: 'خمن الفيلم من الإيموجي', a: 'سلاحف النينجا', en: { q: 'Guess the movie from the emojis', a: 'Teenage Mutant Ninja Turtles' } },
+      { emoji: '🦈🌊😱', q: 'خمن الفيلم من الإيموجي', a: 'الفك المفترس', en: { q: 'Guess the movie from the emojis', a: 'Jaws' } },
+      { emoji: '🍥🌀🥷', q: 'خمن الأنمي من الإيموجي', a: 'ناروتو', en: { q: 'Guess the anime from the emojis', a: 'Naruto' } },
+      { emoji: '⚔️👹🩸', q: 'خمن الأنمي من الإيموجي', a: 'ديمون سلاير', en: { q: 'Guess the anime from the emojis', a: 'Demon Slayer' } },
+      { emoji: '📓🍎💀', q: 'خمن الأنمي من الإيموجي', a: 'ديث نوت', en: { q: 'Guess the anime from the emojis', a: 'Death Note' } },
+      { emoji: '🏎️⚡🚗', q: 'خمن الفيلم من الإيموجي', a: 'سيارات', en: { q: 'Guess the movie from the emojis', a: 'Cars' } },
+      { emoji: '❄️👸⛄', q: 'خمن الفيلم من الإيموجي', a: 'فروزن', en: { q: 'Guess the movie from the emojis', a: 'Frozen' } },
+      { emoji: '🐉🥋🟠', q: 'خمن الأنمي من الإيموجي', a: 'دراغون بول', en: { q: 'Guess the anime from the emojis', a: 'Dragon Ball' } },
+      { emoji: '🏴‍☠️🦜🗺️', q: 'خمن الفيلم من الإيموجي', a: 'قراصنة الكاريبي', en: { q: 'Guess the movie from the emojis', a: 'Pirates of the Caribbean' } },
+      { emoji: '🧪👨‍🔬💙', q: 'خمن المسلسل من الإيموجي', a: 'بريكنغ باد', en: { q: 'Guess the series from the emojis', a: 'Breaking Bad' } },
+      { emoji: '💰🎭🏠', q: 'خمن المسلسل من الإيموجي', a: 'البيت الورقي', en: { q: 'Guess the series from the emojis', a: 'Money Heist' } },
+      { emoji: '🦑🎮👀', q: 'خمن المسلسل من الإيموجي', a: 'سكويد جيم', en: { q: 'Guess the series from the emojis', a: 'Squid Game' } },
+      { emoji: '🖤🎻🏫', q: 'خمن المسلسل من الإيموجي', a: 'وينزدي', en: { q: 'Guess the series from the emojis', a: 'Wednesday' } },
+      { emoji: '🚗💨🔧', q: 'خمن الفيلم من الإيموجي', a: 'فاست آند فيوريوس', en: { q: 'Guess the movie from the emojis', a: 'Fast & Furious' } },
+      { emoji: '🛡️⭐🇺🇸', q: 'خمن البطل من الإيموجي', a: 'كابتن أمريكا', en: { q: 'Guess the hero from the emojis', a: 'Captain America' } },
+      { emoji: '🔨⚡🌩️', q: 'خمن البطل من الإيموجي', a: 'ثور', en: { q: 'Guess the hero from the emojis', a: 'Thor' } },
+      { emoji: '🧤💎🟣', q: 'خمن الشرير من الإيموجي', a: 'ثانوس', en: { q: 'Guess the villain from the emojis', a: 'Thanos' } },
+      { emoji: '🐻🍯🌳', q: 'خمن الكارتون من الإيموجي', a: 'ويني ذا بوه', en: { q: 'Guess the cartoon from the emojis', a: 'Winnie the Pooh' } },
+      { emoji: '🐭🎩🏰', q: 'خمن الشخصية من الإيموجي', a: 'ميكي ماوس', en: { q: 'Guess the character from the emojis', a: 'Mickey Mouse' } },
+      { emoji: '💍🌋🧙', q: 'خمن الفيلم من الإيموجي', a: 'سيد الخواتم', en: { q: 'Guess the movie from the emojis', a: 'The Lord of the Rings' } },
+      { emoji: '🕶️👽🔫', q: 'خمن الفيلم من الإيموجي', a: 'رجال بالأسود', en: { q: 'Guess the movie from the emojis', a: 'Men in Black' } },
+      { emoji: '🐇🕳️👗', q: 'خمن الفيلم من الإيموجي', a: 'أليس في بلاد العجائب', en: { q: 'Guess the movie from the emojis', a: 'Alice in Wonderland' } },
+      { emoji: '🐀👨‍🍳🍲', q: 'خمن الفيلم من الإيموجي', a: 'فأر الطباخ', en: { q: 'Guess the movie from the emojis', a: 'Ratatouille' } },
+      { emoji: '🦸‍♀️🪢✨', q: 'خمن البطلة من الإيموجي', a: 'وندر وومان', en: { q: 'Guess the hero from the emojis', a: 'Wonder Woman' } },
+      { emoji: '🐜🦸‍♂️🔬', q: 'خمن البطل من الإيموجي', a: 'الرجل النملة', en: { q: 'Guess the hero from the emojis', a: 'Ant-Man' } },
+      { emoji: '🚀🌌🦝', q: 'خمن الفيلم من الإيموجي', a: 'حراس المجرة', en: { q: 'Guess the movie from the emojis', a: 'Guardians of the Galaxy' } },
+      { emoji: '🐼🥋🐉', q: 'خمن الفيلم من الإيموجي', a: 'كونغ فو باندا', en: { q: 'Guess the movie from the emojis', a: 'Kung Fu Panda' } },
+      { emoji: '🦊🐰🚔', q: 'خمن الفيلم من الإيموجي', a: 'زوتوبيا', en: { q: 'Guess the movie from the emojis', a: 'Zootopia' } },
+      { emoji: '🧛‍♂️🌒🩸', q: 'خمن الشخصية من الإيموجي', a: 'دراكولا', en: { q: 'Guess the character from the emojis', a: 'Dracula' } }
+    ]
+  }
+);

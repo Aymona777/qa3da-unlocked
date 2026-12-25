@@ -1,5 +1,7 @@
 /* قعدة — game engine. Pure logic, no DOM, no network.
  * Browser: window.Q3Engine   Node: require('./engine.js')
+ * Adds: difficulty levels (1 easy / 2 medium / 3 hard) with point values 100/200/300,
+ * prebuilt options, true/false questions, emoji questions, per-category adaptive capacity.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) module.exports = factory();
@@ -8,6 +10,8 @@
   'use strict';
 
   var BASE_POINTS = 100;
+  var POINTS = { 1: 100, 2: 200, 3: 300 };
+  var LEVELS = { 1: { ar: 'سهل', en: 'Easy' }, 2: { ar: 'متوسط', en: 'Medium' }, 3: { ar: 'صعب', en: 'Hard' } };
 
   var POWERUPS = {
     double: { id: 'double', name: 'دابل',   icon: '×2', timing: 'pre',  desc: 'ضعف نقط السؤال لو جاوبت صح' },
@@ -20,6 +24,10 @@
   var POWERUP_IDS = Object.keys(POWERUPS);
   var TEAM_COLORS = ['#25bcec', '#ff8a5c', '#8bd17c', '#c792ea'];
   var TEAM_NAMES_DEFAULT = ['الفريق الأزرق', 'الفريق الأحمر', 'الفريق الأخضر', 'الفريق البنفسجي'];
+
+  /* Difficulty bands per category. Unlisted categories default to medium. */
+  var EASY_BAND = { general: 1, geography: 1, disney: 1, cartoon: 1, 'emoji-rebus': 1, akel: 1, lahgat: 1, masr: 1, 'kora-masr': 1, 'aflam-masr': 1, 'aghani-masr': 1, sports: 1, friends: 1, 'squid-game': 1, 'money-heist': 1, 'the-office': 1, vikings: 1, turkish: 1 };
+  var HARD_BAND = { history: 3, science: 3, tech: 3, riddles: 3, cars: 3, dark: 3, arcane: 3, sherlock: 3, 'prison-break': 3, 'breaking-bad': 3, 'death-note': 3, aot: 3, 'star-wars': 3, got: 3, 'peaky-blinders': 3, 'stranger-things': 3 };
 
   function hashStr(s) {
     var h = 2166136261;
@@ -47,13 +55,42 @@
   }
 
   function isNumericAnswer(q) {
+    if (!q) return false;
     if (q.y) return true;
     return /^[\d\u0660-\u0669.,\s]+$/.test(String(q.a).trim());
   }
 
-  /* 4 options for the multiple-choice room mode. Deterministic per question. */
+  /* Difficulty level 1..3 for a question: explicit q.d wins, years are hard,
+   * otherwise a deterministic spread inside the category's band. */
+  function difficulty(cat, q) {
+    q = q || {};
+    if (q.d === 1 || q.d === 2 || q.d === 3) return q.d;
+    if (q.y) return 3;
+    var band = EASY_BAND[cat && cat.id] ? 1 : HARD_BAND[cat && cat.id] ? 3 : 2;
+    var h = hashStr((cat ? cat.id : '') + '|' + q.q) % 100;
+    if (band === 1) return h < 55 ? 1 : (h < 90 ? 2 : 3);
+    if (band === 3) return h < 15 ? 1 : (h < 50 ? 2 : 3);
+    return h < 25 ? 1 : (h < 75 ? 2 : 3);
+  }
+
+  function pointsFor(level) { return POINTS[level] || BASE_POINTS; }
+
+  /* 4 options for the multiple-choice room mode. Deterministic per question.
+   * Handles: type 'tf' (true/false), prebuilt `opts`, and generated distractors. */
   function buildOptions(q, cat, allCats) {
-    var rnd = rngFrom(hashStr(cat.id + '|' + q.q));
+    var rnd = rngFrom(hashStr(cat.id + '|' + q.q + '|' + (q.emoji || '')));
+    if (q.type === 'tf') {
+      var isTrue = String(q.a).trim() === 'صح' || q.v === true || q.v === 'true';
+      return { options: ['__true', '__false'], correctIdx: isTrue ? 0 : 1 };
+    }
+    if (Array.isArray(q.opts) && q.opts.length >= 2) {
+      var correct = String(q.a).trim();
+      var hasCorrect = q.opts.some(function (o) { return String(o).trim() === correct; });
+      if (hasCorrect) {
+        var list = shuffle(q.opts.map(function (o) { return String(o).trim(); }), rnd);
+        return { options: list, correctIdx: list.indexOf(correct) };
+      }
+    }
     var want = isNumericAnswer(q);
     var seen = {}; seen[String(q.a)] = true;
     var picks = [];
@@ -83,14 +120,18 @@
     return { options: options, correctIdx: options.indexOf(String(q.a)) };
   }
 
-  /* opts: { names:[], categories:[{id,name,icon,color}], perTeam, perCategory, powerups:'all'|'random3'|Array<Array<id>>, seed } */
+  /* opts: { names:[], categories:[{id,name,icon,color,qsCount}], perTeam, perCategory?, powerups:'all'|'random3'|Array<Array<id>>, seed } */
   function createMatch(opts) {
     opts = opts || {};
     var names = (opts.names && opts.names.length ? opts.names : TEAM_NAMES_DEFAULT.slice(0, 2)).map(function (n, i) {
       return String(n || '').trim() || TEAM_NAMES_DEFAULT[i % TEAM_NAMES_DEFAULT.length];
     });
     var perTeam = Math.max(1, parseInt(opts.perTeam, 10) || 4);
-    var perCategory = Math.max(1, parseInt(opts.perCategory, 10) || 3);
+    var cats = (opts.categories || []).map(function (c) {
+      return { id: c.id, name: c.name, icon: c.icon || '❓', color: c.color || '#25bcec', qsCount: Math.max(1, parseInt(c.qsCount, 10) || 0) || 999 };
+    });
+    var perCategory = parseInt(opts.perCategory, 10) || 0;
+    if (!perCategory) perCategory = Math.max(3, Math.ceil((perTeam * names.length) / Math.max(1, cats.length)));
     var rnd = rngFrom(hashStr(String(opts.seed || Date.now()) + '|' + names.join('|')));
     var mode = opts.powerups || 'all';
 
@@ -107,16 +148,18 @@
     }
 
     return {
-      v: 1,
+      v: 2,
       phase: 'board',
       teams: names.map(function (n, i) {
         return { name: n, color: TEAM_COLORS[i % TEAM_COLORS.length], score: 0, powerups: powerupsFor(i) };
       }),
-      board: (opts.categories || []).map(function (c) {
-        return { id: c.id, name: c.name, icon: c.icon || '❓', color: c.color || '#25bcec', left: perCategory, total: perCategory };
+      board: cats.map(function (c) {
+        var cap = Math.max(1, Math.min(perCategory, c.qsCount));
+        return { id: c.id, name: c.name, icon: c.icon, color: c.color, left: cap, total: cap };
       }),
       turn: 0,
       perTeam: perTeam,
+      perCategory: perCategory,
       asked: names.map(function () { return 0; }),
       used: {},
       pending: { double: false, block: false },
@@ -138,16 +181,19 @@
     if (tile.left <= 0) return { ok: false, err: 'الفئة دي خلصت' };
     if (!catData || !catData.qs || !catData.qs.length) return { ok: false, err: 'مفيش أسئلة في الفئة دي' };
 
-    var fresh = catData.qs.filter(function (q) { return !state.used[catId + '|' + q.q]; });
+    function keyOf(q) { return catId + '|' + q.q + '|' + (q.emoji || ''); }
+    var fresh = catData.qs.filter(function (q) { return !state.used[keyOf(q)]; });
     if (!fresh.length) return { ok: false, err: 'مفيش أسئلة جديدة في الفئة دي' };
 
     var rnd = rngFrom(hashStr(catId + '#' + Object.keys(state.used).length + '#' + state.turn + '#' + state.asked.join(',')));
     var pick = shuffle(fresh.slice(), rnd)[0];
-    state.used[catId + '|' + pick.q] = 1;
+    var key = keyOf(pick);
+    state.used[key] = 1;
 
     var built = buildOptions(pick, catData, allCats);
+    var d = difficulty(catData, pick);
     state.current = {
-      id: catId + '|' + pick.q,
+      id: key,
       catId: catId,
       catName: catData.name,
       catIcon: catData.icon || '❓',
@@ -155,6 +201,11 @@
       q: pick.q,
       a: String(pick.a),
       alts: pick.alts || [],
+      en: pick.en || null,
+      emoji: pick.emoji || null,
+      type: pick.type || 'open',
+      d: d,
+      points: pointsFor(d),
       y: !!pick.y,
       options: built.options,
       correctIdx: built.correctIdx,
@@ -230,7 +281,7 @@
   function resolve(state, correct, how) {
     var c = state.current;
     if (!c) return { ok: false, err: 'مفيش سؤال' };
-    var base = BASE_POINTS;
+    var base = c.points || pointsFor(c.d) || BASE_POINTS;
     var gains = [];
     var note = '';
 
@@ -250,12 +301,14 @@
 
     state.result = {
       correct: !!correct, how: how || 'judge', note: note, gains: gains,
-      q: c.q, a: c.a, catId: c.catId, catName: c.catName,
+      q: c.q, a: c.a, en: c.en || null, emoji: c.emoji || null, type: c.type || 'open',
+      d: c.d, points: base,
+      catId: c.catId, catName: c.catName,
       owner: c.owner, original: c.original, reason: c.reason, double: c.double,
       correctIdx: c.correctIdx, options: c.options
     };
     state.log.push({
-      round: state.round, catId: c.catId, q: c.q, a: c.a,
+      round: state.round, catId: c.catId, q: c.q, a: c.a, d: c.d, points: base,
       correct: !!correct, gains: gains, turn: state.turn
     });
     state.phase = 'result';
@@ -313,6 +366,8 @@
 
   return {
     BASE_POINTS: BASE_POINTS,
+    POINTS: POINTS,
+    LEVELS: LEVELS,
     POWERUPS: POWERUPS,
     POWERUP_IDS: POWERUP_IDS,
     TEAM_COLORS: TEAM_COLORS,
@@ -321,6 +376,8 @@
     rngFrom: rngFrom,
     shuffle: shuffle,
     isNumericAnswer: isNumericAnswer,
+    difficulty: difficulty,
+    pointsFor: pointsFor,
     buildOptions: buildOptions,
     createMatch: createMatch,
     pickQuestion: pickQuestion,

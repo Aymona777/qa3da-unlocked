@@ -3,34 +3,58 @@ const assert = require('assert');
 const E = require('../public/engine.js');
 
 function cat(id, qs) { return { id, name: id, icon: '❓', color: '#25bcec', qs }; }
+
 const bank = [
   cat('a', [
-    { q: 'س1', a: 'إجابة١' }, { q: 'س2', a: 'إجابة٢' }, { q: 'س3', a: 'إجابة٣' }, { q: 'س4', a: 'إجابة٤' },
-    { q: 'س5', a: 'إجابة٥' }, { q: 'س6', a: 'إجابة٦' }, { q: 'س7', a: 'إجابة٧' }
+    { q: 'س1', a: 'إجابة١', d: 1 }, { q: 'س2', a: 'إجابة٢', d: 1 }, { q: 'س3', a: 'إجابة٣', d: 1 }, { q: 'س4', a: 'إجابة٤', d: 1 },
+    { q: 'س5', a: 'إجابة٥', d: 1 }, { q: 'س6', a: 'إجابة٦', d: 1 }, { q: 'س7', a: 'إجابة٧', d: 1 }
   ]),
   cat('b', [
     { q: 'ص1', a: '١٠', y: true }, { q: 'ص2', a: '٢٠', y: true }, { q: 'ص3', a: '٣٠', y: true },
     { q: 'ص4', a: '٤٠', y: true }, { q: 'ص5', a: '٥٠', y: true }, { q: 'ص6', a: '٦٠', y: true }
+  ]),
+  cat('c', [
+    { q: 'الأرض كروية', a: 'صح', type: 'tf', d: 1 },
+    { q: 'الشمس بتطلع من الغرب', a: 'غلط', type: 'tf', d: 1 },
+    { q: 'أي لون ده؟', a: 'أزرق', opts: ['أزرق', 'أحمر', 'أخضر', 'أصفر'], d: 2 },
+    { q: 'أي رقم زوجي؟', a: '4', opts: ['4', '3', '5', '7'], d: 2 },
+    { q: 'ق3', a: 'جواب٣', d: 2 },
+    { q: 'ق4', a: 'جواب٤', d: 3 }
   ])
 ];
 const byId = Object.fromEntries(bank.map(c => [c.id, c]));
 
 function fresh(extra = {}) {
   return E.createMatch({
-    names: ['أزرق', 'أحمر'], categories: [{ id: 'a', name: 'فئة أ' }, { id: 'b', name: 'فئة ب' }],
-    perTeam: 2, perCategory: 3, powerups: 'all', seed: 7, ...extra
+    names: ['أزرق', 'أحمر'],
+    categories: [{ id: 'a', name: 'فئة أ', qsCount: 7 }, { id: 'b', name: 'فئة ب', qsCount: 6 }, { id: 'c', name: 'فئة ج', qsCount: 6 }],
+    perTeam: 2, powerups: 'all', seed: 7, ...extra
   });
 }
 
-// 1. createMatch shape
+// 1. createMatch shape + perCategory auto
 {
   const s = fresh();
   assert.strictEqual(s.phase, 'board');
   assert.strictEqual(s.teams.length, 2);
-  assert.strictEqual(s.board.length, 2);
+  assert.strictEqual(s.board.length, 3);
+  assert.strictEqual(s.perCategory, 3, 'default min 3');
   assert.ok(s.teams[0].powerups.double && s.teams[0].powerups.harami);
   assert.strictEqual(s.teams[0].score, 0);
   assert.strictEqual(s.perTeam, 2);
+
+  const big = E.createMatch({
+    names: ['أ', 'ب'], categories: [{ id: 'a', name: 'أ', qsCount: 20 }, { id: 'b', name: 'ب', qsCount: 20 }], perTeam: 10, seed: 1
+  });
+  assert.strictEqual(big.perCategory, 10, 'ceil(20/2) = 10');
+  assert.strictEqual(big.board[0].left, 10);
+
+  const capped = E.createMatch({
+    names: ['أ', 'ب'], categories: [{ id: 'a', name: 'أ', qsCount: 4 }, { id: 'b', name: 'ب', qsCount: 40 }], perTeam: 10, seed: 1
+  });
+  assert.strictEqual(capped.perCategory, 10);
+  assert.strictEqual(capped.board[0].left, 4, 'tile capped by qs count');
+  assert.strictEqual(capped.board[1].left, 10);
 }
 
 // 2. random3 powerups gives exactly 3 per team
@@ -40,7 +64,22 @@ function fresh(extra = {}) {
   assert.strictEqual(Object.values(s.teams[1].powerups).filter(Boolean).length, 3);
 }
 
-// 3. pick -> question, tile decrements, asked increments, options valid
+// 3. difficulty + points
+{
+  assert.strictEqual(E.difficulty(byId.a, byId.a.qs[0]), 1, 'explicit d');
+  assert.strictEqual(E.difficulty(byId.b, byId.b.qs[0]), 3, 'year questions are hard');
+  assert.strictEqual(E.pointsFor(1), 100);
+  assert.strictEqual(E.pointsFor(2), 200);
+  assert.strictEqual(E.pointsFor(3), 300);
+  const d1 = E.difficulty(byId.c, byId.c.qs[4]);
+  const d2 = E.difficulty(byId.c, byId.c.qs[4]);
+  assert.strictEqual(d1, d2, 'difficulty deterministic');
+  const notExplicit = { q: 'مفيش مستوى', a: 'حاجة' };
+  const dd = E.difficulty({ id: 'zzz', qs: [] }, notExplicit);
+  assert.ok(dd >= 1 && dd <= 3);
+}
+
+// 4. pick -> question, tile decrements, asked increments, options valid, points by difficulty
 {
   const s = fresh();
   let r = E.pickQuestion(s, 'a', byId.a, bank);
@@ -51,15 +90,18 @@ function fresh(extra = {}) {
   assert.strictEqual(s.current.options.length, 4);
   assert.strictEqual(s.current.options[s.current.correctIdx], s.current.a);
   assert.strictEqual(new Set(s.current.options).size, 4);
+  assert.strictEqual(s.current.d, 1);
+  assert.strictEqual(s.current.points, 100);
 }
 
-// 4. normal judge correct -> +100, wrong -> 0, turn switches
+// 5. normal judge correct -> +points, wrong -> 0, turn switches
 {
   const s = fresh();
   E.pickQuestion(s, 'a', byId.a, bank);
   assert.ok(E.judge(s, true).ok);
   assert.strictEqual(s.teams[0].score, 100);
   assert.strictEqual(s.phase, 'result');
+  assert.strictEqual(s.result.points, 100);
   let n = E.next(s);
   assert.ok(n.ok && !n.ended);
   assert.strictEqual(s.turn, 1);
@@ -73,7 +115,24 @@ function fresh(extra = {}) {
   assert.strictEqual(s.turn, 0);
 }
 
-// 5. double is pre-only, doubles points
+// 6. hard (year) question is worth 300; double makes it 600
+{
+  const s = fresh();
+  assert.ok(E.usePowerup(s, 0, 'double').ok);
+  E.pickQuestion(s, 'b', byId.b, bank);
+  assert.strictEqual(s.current.d, 3);
+  assert.strictEqual(s.current.points, 300);
+  assert.ok(s.current.double);
+  E.judge(s, true);
+  assert.strictEqual(s.teams[0].score, 600);
+
+  const s2 = fresh();
+  E.pickQuestion(s2, 'b', byId.b, bank);
+  E.judge(s2, true);
+  assert.strictEqual(s2.teams[0].score, 300);
+}
+
+// 7. double is pre-only, doubles points
 {
   const s = fresh();
   assert.ok(E.usePowerup(s, 0, 'double').ok);
@@ -85,7 +144,7 @@ function fresh(extra = {}) {
   assert.ok(!E.usePowerup(s, 1, 'double').ok, 'other team cannot double');
 }
 
-// 6. harami: opponent steals; wrong -> original gets points; blocked by rayeh
+// 8. harami: opponent steals; wrong -> original gets points; blocked by rayeh
 {
   const s = fresh();
   E.pickQuestion(s, 'a', byId.a, bank);
@@ -98,13 +157,11 @@ function fresh(extra = {}) {
   assert.strictEqual(s.teams[1].score, 0);
   E.next(s);
 
-  // rayeh blocks steal
   assert.ok(E.usePowerup(s, 1, 'rayeh').ok);
   E.pickQuestion(s, 'a', byId.a, bank);
   assert.ok(s.current.stealBlocked);
   assert.ok(!E.usePowerup(s, 0, 'harami').ok, 'rayeh must block harami');
 
-  // harami correct -> thief takes points
   const s2 = fresh();
   E.pickQuestion(s2, 'a', byId.a, bank);
   assert.ok(E.usePowerup(s2, 1, 'harami').ok);
@@ -113,7 +170,7 @@ function fresh(extra = {}) {
   assert.strictEqual(s2.teams[0].score, 0);
 }
 
-// 7. bomb: wrong -> opponent loses points; correct -> opponent gains
+// 9. bomb: wrong -> opponent loses points (scaled by difficulty); correct -> gains
 {
   const s = fresh();
   E.pickQuestion(s, 'a', byId.a, bank);
@@ -127,16 +184,22 @@ function fresh(extra = {}) {
   assert.strictEqual(s.teams[0].score, 0);
 
   const s2 = fresh();
-  E.pickQuestion(s2, 'a', byId.a, bank);
+  E.pickQuestion(s2, 'b', byId.b, bank);
   E.usePowerup(s2, 0, 'bomb');
-  E.judge(s2, true);
-  assert.strictEqual(s2.teams[1].score, 100);
+  E.judge(s2, false);
+  assert.strictEqual(s2.teams[1].score, -300, 'bomb on hard question = -300');
+
+  const s3 = fresh();
+  E.pickQuestion(s3, 'a', byId.a, bank);
+  E.usePowerup(s3, 0, 'bomb');
+  E.judge(s3, true);
+  assert.strictEqual(s3.teams[1].score, 100);
 }
 
-// 8. MC: wrong once with 1 attempt resolves wrong; etdal3 gives a retry
+// 10. MC: wrong once with 1 attempt resolves wrong; etdal3 gives a retry
 {
   const s = fresh();
-  E.pickQuestion(s, 'b', byId.b, bank);
+  E.pickQuestion(s, 'a', byId.a, bank);
   const c = s.current;
   const wrong = (c.correctIdx + 1) % 4;
   let r = E.mcAnswer(s, 0, wrong);
@@ -145,7 +208,7 @@ function fresh(extra = {}) {
   assert.strictEqual(s.teams[0].score, 0);
 
   const s2 = fresh();
-  E.pickQuestion(s2, 'b', byId.b, bank);
+  E.pickQuestion(s2, 'a', byId.a, bank);
   assert.ok(E.usePowerup(s2, 0, 'etdal3').ok);
   assert.strictEqual(s2.current.attemptsLeft, 2);
   const w = (s2.current.correctIdx + 1) % 4;
@@ -160,7 +223,37 @@ function fresh(extra = {}) {
   assert.ok(!E.mcAnswer(s2, 0, 0).ok, 'no answers after resolve');
 }
 
-// 9. year options are all numeric; deterministic
+// 11. true/false questions: two tokens, correctIdx by answer
+{
+  const tfTrue = E.buildOptions(byId.c.qs[0], byId.c, bank);
+  assert.deepStrictEqual(tfTrue.options, ['__true', '__false']);
+  assert.strictEqual(tfTrue.correctIdx, 0);
+  const tfFalse = E.buildOptions(byId.c.qs[1], byId.c, bank);
+  assert.strictEqual(tfFalse.correctIdx, 1);
+
+  const s = fresh();
+  // force pick tf question: use category with only tf questions
+  const tfCat = cat('tf', [{ q: 'ت1', a: 'صح', type: 'tf', d: 1 }, { q: 'ت2', a: 'غلط', type: 'tf', d: 1 }]);
+  const tfBank = [tfCat];
+  const ms = E.createMatch({ names: ['أ', 'ب'], categories: [{ id: 'tf', name: 'tf', qsCount: 2 }], perTeam: 1, seed: 3 });
+  assert.ok(E.pickQuestion(ms, 'tf', tfCat, tfBank).ok);
+  assert.strictEqual(ms.current.type, 'tf');
+  assert.strictEqual(ms.current.options.length, 2);
+  assert.ok(E.mcAnswer(ms, 0, ms.current.correctIdx).ok);
+  assert.strictEqual(ms.teams[0].score, 100);
+}
+
+// 12. prebuilt opts are used as-is and shuffled deterministically
+{
+  const o = E.buildOptions(byId.c.qs[2], byId.c, bank);
+  assert.deepStrictEqual(o.options.slice().sort(), ['أحمر', 'أزرق', 'أخضر', 'أصفر'].sort());
+  assert.strictEqual(o.options[o.correctIdx], 'أزرق');
+  assert.deepStrictEqual(E.buildOptions(byId.c.qs[2], byId.c, bank), o, 'deterministic shuffle');
+  const o2 = E.buildOptions(byId.c.qs[3], byId.c, bank);
+  assert.strictEqual(o2.options[o2.correctIdx], '4');
+}
+
+// 13. year options are all numeric; deterministic
 {
   const s = fresh();
   E.pickQuestion(s, 'b', byId.b, bank);
@@ -171,7 +264,7 @@ function fresh(extra = {}) {
   assert.strictEqual(a.options[a.correctIdx], byId.b.qs[0].a);
 }
 
-// 10. quota ends the match
+// 14. quota ends the match
 {
   const s = fresh({ perTeam: 1 });
   E.pickQuestion(s, 'a', byId.a, bank); E.judge(s, true); E.next(s);
@@ -182,9 +275,9 @@ function fresh(extra = {}) {
   assert.strictEqual(s.phase, 'ended');
 }
 
-// 11. board exhaustion ends the match
+// 15. board exhaustion ends the match
 {
-  const s = fresh({ perTeam: 5, perCategory: 1 });
+  const s = fresh({ perTeam: 5, perCategory: 1, categories: [{ id: 'a', name: 'أ', qsCount: 7 }, { id: 'b', name: 'ب', qsCount: 6 }] });
   for (let i = 0; i < 2; i++) {
     const catId = s.turn === 0 ? 'a' : 'b';
     const r = E.pickQuestion(s, catId, byId[catId], bank);
@@ -195,7 +288,7 @@ function fresh(extra = {}) {
   assert.strictEqual(s.phase, 'ended');
 }
 
-// 12. no question repeats within a match
+// 16. no question repeats within a match
 {
   const s = fresh({ perTeam: 3 });
   const seen = new Set();
@@ -211,7 +304,28 @@ function fresh(extra = {}) {
   assert.strictEqual(seen.size, 6);
 }
 
-// 13. winners handles ties
+// 17. emoji questions with identical text are distinct (key includes emoji)
+{
+  const em = cat('em', [
+    { q: 'خمن الفيلم', emoji: '🦁👑', a: 'الأسد الملك' },
+    { q: 'خمن الفيلم', emoji: '🚢🧊', a: 'تايتانيك' },
+    { q: 'خمن الفيلم', emoji: '🦇🌃', a: 'باتمان' },
+    { q: 'خمن الفيلم', emoji: '🕷️🕸️', a: 'سبايدرمان' }
+  ]);
+  const ms = E.createMatch({ names: ['أ', 'ب'], categories: [{ id: 'em', name: 'em', qsCount: 4 }], perTeam: 2, seed: 5 });
+  const seen = new Set();
+  while (ms.phase !== 'ended') {
+    const r = E.pickQuestion(ms, 'em', em, [em]);
+    assert.ok(r.ok, JSON.stringify(r));
+    assert.ok(ms.current.emoji, 'emoji carried');
+    assert.ok(!seen.has(ms.current.emoji), 'repeat emoji: ' + ms.current.emoji);
+    seen.add(ms.current.emoji);
+    E.judge(ms, true); E.next(ms);
+  }
+  assert.strictEqual(seen.size, 4);
+}
+
+// 18. winners handles ties
 {
   const s = fresh();
   s.teams[0].score = 100; s.teams[1].score = 100;
@@ -220,11 +334,20 @@ function fresh(extra = {}) {
   assert.deepStrictEqual(E.winners(s), [1]);
 }
 
-// 14. powerups cannot be used out of turn
+// 19. powerups cannot be used out of turn
 {
   const s = fresh();
   assert.ok(!E.usePowerup(s, 1, 'double').ok);
-  assert.ok(E.usePowerup(s, 0, 'ranna') .ok === false, 'ranna is post-only');
+  assert.strictEqual(E.usePowerup(s, 0, 'ranna').ok, false, 'ranna is post-only');
+}
+
+// 20. big match supports 25 per team across categories with adaptive capacity
+{
+  const cats = Array.from({ length: 10 }, (_, i) => ({ id: 'x' + i, name: 'x' + i, qsCount: 40 }));
+  const ms = E.createMatch({ names: ['أ', 'ب'], categories: cats, perTeam: 25, seed: 9 });
+  assert.strictEqual(ms.perCategory, Math.ceil(50 / 10));
+  const totalCap = ms.board.reduce((n, t) => n + t.left, 0);
+  assert.ok(totalCap >= 50, 'board capacity covers quota: ' + totalCap);
 }
 
 console.log('engine: all tests passed');

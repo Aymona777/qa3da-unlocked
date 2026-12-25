@@ -1,0 +1,65 @@
+/* قعدة — تريند 2024–2026 + مسلسلات تركية. كل الأسئلة عربي + إنجليزي */
+(window.Q3DA_CATS = window.Q3DA_CATS || []).push(
+  {
+    id: 'trending', name: 'تريند 2025–2026', icon: '🔥', color: '#f43f5e', group: 'تريند',
+    desc: 'أفلام ومسلسلات 2024–2026 والذكاء الاصطناعي ونجوم الوقت',
+    qs: [
+      { q: 'الموسم الثالث والأخير من Squid Game صدر سنة كام؟', a: '2025', y: true, en: { q: 'Squid Game season 3 (the final season) was released in which year?', a: '2025' } },
+      { q: 'الموسم الثاني من مسلسل Wednesday صدر سنة كام؟', a: '2025', y: true, en: { q: 'Wednesday season 2 was released in which year?', a: '2025' } },
+      { q: 'Stranger Things — الموسم الخامس والأخير صدر سنة كام؟', a: '2025', y: true, en: { q: 'Stranger Things season 5 (the final season) was released in which year?', a: '2025' } },
+      { q: 'مين اللي لعب دور سوبرمان في فيلم Superman 2025؟', a: 'ديفيد كورينسويت', en: { q: 'Who played Superman in the 2025 movie?', a: 'David Corenswet' } },
+      { q: 'مين اللي أخرج فيلم Superman 2025؟', a: 'جيمس جان', en: { q: 'Who directed the 2025 Superman movie?', a: 'James Gunn' } },
+      { q: 'النسخة الحقيقية من فيلم Lilo & Stitch صدرت سنة كام؟', a: '2025', y: true, en: { q: 'The live-action Lilo & Stitch was released in which year?', a: '2025' } },
+      { q: 'فيلم Zootopia 2 صدر سنة كام؟', a: '2025', y: true, en: { q: 'Zootopia 2 was released in which year?', a: '2025' } },
+      { q: 'فيلم Avatar: Fire and Ash صدر سنة كام؟', a: '2025', y: true, en: { q: 'Avatar: Fire and Ash was released in which year?', a: '2025' } },
+      { q: 'فيلم Wicked صدر سنة كام؟', a: '2024', y: true, en: { q: 'Wicked was released in which year?', a: '2024' } },
+      { q: 'فيلم Inside Out 2 صدر سنة كام؟', a: '2024', y: true, en: { q: 'Inside Out 2 was released in which year?', a: '2024' } },
+      { q: 'فيلم Dune: Part Two صدر سنة كام؟', a: '2024', y: true, en: { q: 'Dune: Part Two was released in which year?', a: '2024' } },
+      { q: 'فيلم Deadpool & Wolverine صدر سنة كام؟', a: '2024', y: true, en: { q: 'Deadpool & Wolverine was released in which year?', a: '2024' } },
+      { q: 'فيلم Oppenheimer صدر سنة كام؟', a: '2023', y: true, en: { q: 'Oppenheimer was released in which year?', a: '2023' } },
+      { q: 'فيلم Barbie صدر سنة كام؟', a: '2023', y: true, en: { q: 'Barbie was released in which year?', a: '2023' } },
+      { q: 'كارتون نتفليكس اللي عن فرقة كيبوب بتصطاد الشياطين في 2025؟', a: 'KPop Demon Hunters', en: { q: 'The 2025 Netflix animated hit about a K-pop group hunting demons?', a: 'KPop Demon Hunters' } },
+      { q: 'الموسم الثاني من The Last of Us صدر سنة كام؟', a: '2025', y: true, en: { q: 'The Last of Us season 2 was released in which year?', a: '2025' } },
+      { q: 'الموسم الثاني من Andor صدر سنة كام؟', a: '2025', y: true, en: { q: 'Andor season 2 was released in which year?', a: '2025' } },
+      { q: 'مين فاز بكأس العالم للأندية 2025؟', a: 'تشيلسي', en: { q: 'Who won the 2025 FIFA Club World Cup?', a: 'Chelsea' } },
+      { q: 'مين فاز بدوري أبطال أوروبا 2025؟', a: 'باريس سان جيرمان', en: { q: 'Who won the 2025 Champions League?', a: 'Paris Saint-Germain' } },
+      { q: 'باريس سان جيرمان كسب نهائي دوري أبطال أوروبا 2025 على مين؟', a: 'إنتر ميلان', en: { q: 'Who did PSG beat in the 2025 Champions League final?', a: 'Inter Milan' } },
+      { q: 'مين فاز بالكرة الذهبية 2025؟', a: 'عثمان ديمبيلي', en: { q: 'Who won the 2025 Ballon d\'Or?', a: 'Ousmane Dembélé' } },
+      { q: 'مين فاز بالدوري الإنجليزي موسم 2024-2025؟', a: 'ليفربول', en: { q: 'Who won the Premier League in 2024-25?', a: 'Liverpool' } },
+      { q: 'محمد صلاح فاز بالدوري الإنجليزي مع ليفربول في موسم؟', a: '2024-2025', en: { q: 'Mohamed Salah won the Premier League with Liverpool in which season?', a: '2024-25' } },
+      { q: 'مين فاز بكأس أمم أفريقيا 2023 (اللي اتلعبت مطلع 2024)؟', a: 'كوت ديفوار', en: { q: 'Who won AFCON 2023 (played in early 2024)?', a: 'Ivory Coast' } },
+      { q: 'الشركة اللي عاملة ChatGPT؟', a: 'OpenAI', en: { q: 'Which company makes ChatGPT?', a: 'OpenAI' } },
+      { q: 'المدير التنفيذي لشركة OpenAI؟', a: 'سام ألتمان', en: { q: 'Who is the CEO of OpenAI?', a: 'Sam Altman' } },
+      { q: 'أداة توليد الفيديو بالذكاء الاصطناعي من OpenAI؟', a: 'Sora', en: { q: 'OpenAI\'s AI video generation tool?', a: 'Sora' } },
+      { q: 'نموذج الذكاء الاصطناعي الشهير من جوجل؟', a: 'Gemini', en: { q: 'Google\'s flagship AI model?', a: 'Gemini' } },
+      { q: 'مساعد الذكاء الاصطناعي من مايكروسوفت؟', a: 'Copilot', en: { q: 'Microsoft\'s AI assistant?', a: 'Copilot' } },
+      { q: 'نموذج الذكاء الاصطناعي الصيني اللي ضرب الدنيا في 2025؟', a: 'DeepSeek', en: { q: 'The Chinese AI model that shook the industry in 2025?', a: 'DeepSeek' } },
+      { q: 'لعبة روكستار المنتظرة اللي اسمها بالمزاد الروماني؟', a: 'GTA VI', en: { q: 'Rockstar\'s long-awaited game with a Roman numeral in its name?', a: 'GTA VI' } },
+      { q: 'سماعة الواقع المختلط من أبل؟', a: 'Apple Vision Pro', en: { q: 'Apple\'s mixed-reality headset?', a: 'Apple Vision Pro' } },
+      { q: 'مسلسل «الحشاشين» صدر سنة كام؟', a: '2024', y: true, en: { q: 'The Egyptian series "El Hashashin" was released in which year?', a: '2024' } },
+      { q: 'فيلم «ولاد رزق 3» صدر سنة كام؟', a: '2024', y: true, en: { q: 'The Egyptian movie "Welad Rizk 3" was released in which year?', a: '2024' } }
+    ]
+  },
+  {
+    id: 'turkish', name: 'مسلسلات تركية', icon: '🇹🇷', color: '#e11d48', group: 'دراما وسينما',
+    desc: 'حريم السلطان وقيامة أرطغرل والعشق الممنوع وكل الدراما التركية',
+    qs: [
+      { q: 'مؤسس الدولة العثمانية اللي ظهر في مسلسل «قيامة أرطغرل»؟', a: 'عثمان', en: { q: 'Who founded the Ottoman state and appears in "Diriliş: Ertuğrul"?', a: 'Osman' } },
+      { q: 'مسلسل «حريم السلطان» عن السلطان؟', a: 'سليمان القانوني', en: { q: '"Magnificent Century" is about which sultan?', a: 'Suleiman the Magnificent' } },
+      { q: 'مين لعبت دور هُرّم في «حريم السلطان»؟', a: 'مريم أوزرلي', en: { q: 'Who played Hürrem in "Magnificent Century"?', a: 'Meryem Uzerli' } },
+      { q: 'الممثل اللي لعب دور السلطان سليمان في «حريم السلطان»؟', a: 'خالد أرغنتش', en: { q: 'Which actor played Sultan Suleiman?', a: 'Halit Ergenç' } },
+      { q: 'الاسم الأصلي لمسلسل «العشق الممنوع»؟', a: 'Aşk-ı Memnu', en: { q: 'The original Turkish title of "Forbidden Love"?', a: 'Aşk-ı Memnu' } },
+      { q: 'الاسم الأصلي لمسلسل «فاطمة»؟', a: "Fatmagül'ün Suçu Ne?", en: { q: 'The original Turkish title of "Fatmagul"?', a: "Fatmagül'ün Suçu Ne?" } },
+      { q: 'الاسم الأصلي لمسلسل «سنوات الضياع»؟', a: 'Yaprak Dökümü', en: { q: 'The original Turkish title of "Lost Years"?', a: 'Yaprak Dökümü' } },
+      { q: 'الاسم الأصلي لمسلسل «نور»؟', a: 'Gümüş', en: { q: 'The original Turkish title of "Noor"?', a: 'Gümüş' } },
+      { q: 'الاسم الأصلي لمسلسل «قيامة عثمان»؟', a: 'Kuruluş: Osman', en: { q: 'The original Turkish title of "Kuruluş: Osman"?', a: 'Kuruluş: Osman' } },
+      { q: 'بطل مسلسل «قيامة أرطغرل»؟', a: 'إنجين ألتان', en: { q: 'Who plays Ertuğrul?', a: 'Engin Altan Düzyatan' } },
+      { q: 'بطل مسلسل «المؤسس عثمان»؟', a: 'بوراك أوزجيفيت', en: { q: 'Who plays Osman in "Kuruluş: Osman"?', a: 'Burak Özçivit' } },
+      { q: 'بطل مسلسل «الحفرة» (Çukur)؟', a: 'أراس بولوت إينيملي', en: { q: 'Who stars in "Çukur" (The Pit)?', a: 'Aras Bulut İynemli' } },
+      { q: 'بطل مسلسل «وادي الذئاب»؟', a: 'بولات أليمدا', en: { q: 'Who is the lead of "Valley of the Wolves"?', a: 'Polat Alemdar' } },
+      { q: '«حريم السلطان» بيحكي عن فترة حكم الدولة؟', a: 'العثمانية', en: { q: '"Magnificent Century" is set during the era of which state?', a: 'The Ottoman Empire' } },
+      { q: 'المسلسل التركي «إيزيل» عن قصة؟', a: 'الانتقام', en: { q: 'The Turkish series "Ezel" is a story of?', a: 'Revenge' } },
+      { q: 'الاسم الأصلي لـ«حريم السلطان»؟', a: 'Muhteşem Yüzyıl', en: { q: 'The original Turkish title of "Magnificent Century"?', a: 'Muhteşem Yüzyıl' } }
+    ]
+  }
+);

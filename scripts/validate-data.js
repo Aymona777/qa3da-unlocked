@@ -41,7 +41,15 @@ for (const c of cats) {
     if (!q.a || typeof q.a !== 'string' || q.a.trim().length < 1) fail('bad answer in ' + c.id + ' for: ' + q.q);
     if (q.y !== undefined && typeof q.y !== 'boolean') fail('y must be boolean: ' + q.q);
     if (q.y && !/^[\d\u0660-\u0669.\s]+$/.test(q.a.trim())) fail('y:true but answer not numeric: ' + q.q + ' => ' + q.a);
-    const key = q.q.trim();
+    if (q.d !== undefined && !(q.d === 1 || q.d === 2 || q.d === 3)) fail('d must be 1|2|3: ' + q.q);
+    if (q.type !== undefined && !['tf', 'open', 'mc'].includes(q.type)) fail('bad type on: ' + q.q);
+    if (q.type === 'tf' && !['صح', 'غلط'].includes(String(q.a).trim())) fail('tf answer must be صح/غلط: ' + q.q + ' => ' + q.a);
+    if (q.opts !== undefined) {
+      if (!Array.isArray(q.opts) || q.opts.length < 2) fail('opts must be an array: ' + q.q);
+      else if (!q.opts.map(String).includes(String(q.a).trim())) fail('opts must include the answer: ' + q.q);
+    }
+    if (q.en !== undefined && (!q.en || typeof q.en.q !== 'string' || typeof q.en.a !== 'string' || !q.en.q.trim() || !q.en.a.trim())) fail('bad en block: ' + q.q);
+    const key = q.q.trim() + '|' + (q.emoji || '');
     if (seenQ.has(key)) fail('duplicate question: "' + key + '" in ' + c.id + ' and ' + seenQ.get(key));
     else seenQ.set(key, c.id);
   }

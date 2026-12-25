@@ -1,8 +1,11 @@
-/* قعدة — UI + room glue. Depends on engine.js, net.js, data/*.js, vendor/mqtt.min.js */
+/* قعدة — UI + room glue. Depends on engine.js, art.js, net.js, data/*.js, vendor/mqtt.min.js
+ * Languages: ar (عربي) / mix (عربي + English) / en (English)
+ */
 (function () {
   'use strict';
 
   var E = window.Q3Engine;
+  var ART = window.Q3Art;
   var NET = window.Q3Net;
   var CATS = window.Q3DA_CATS || [];
   var CAT = {};
@@ -17,16 +20,184 @@
   var PING_MS = 4000;
   var PLAYER_TTL = 20000;
   var LETTERS = ['أ', 'ب', 'ج', 'د'];
+  var PER_TEAM_OPTIONS = [3, 5, 7, 10, 15, 20, 25];
+
+  /* ---------------- i18n ---------------- */
+  var T = {
+    brandSub: { ar: 'لعبة أسئلة — كل الفئات مفتوحة', mix: 'لعبة أسئلة — كل الفئات unlocked', en: 'Trivia game — everything unlocked' },
+    homeKicker: { ar: 'كل الفئات مفتوحة — من غير حساب', mix: 'كل الفئات unlocked — من غير account', en: 'All categories unlocked — no account' },
+    homeP: {
+      ar: 'لعبة أسئلة جماعية مصرية: فرق، فئات، 6 وسائل مساعدة، ومستويات صعوبة بنقط مختلفة. العب على جهاز واحد أو مع صحابك أونلاين بكود.',
+      mix: 'لعبة أسئلة جماعية: فرق، فئات بـ levels ونقط مختلفة، 6 power-ups. العب local على جهاز واحد أو online مع صحابك بكود room.',
+      en: 'Egyptian group trivia: teams, categories with difficulty levels and points, 6 power-ups. Play locally on one device or online with friends using a room code.'
+    },
+    statCats: { ar: 'فئة', mix: 'category', en: 'categories' },
+    statQs: { ar: 'سؤال', mix: 'question', en: 'questions' },
+    statPower: { ar: 'وسائل مساعدة', mix: 'power-ups', en: 'power-ups' },
+    statAcc: { ar: 'حساب', mix: 'account', en: 'accounts' },
+    modeLocalT: { ar: 'العب على الجهاز', mix: 'العب Local', en: 'Play locally' },
+    modeLocalD: { ar: 'فرق متقابلة على شاشة واحدة. اختار الفئات ووسائل المساعدة وابدأ.', mix: 'فرق على شاشة واحدة. اختار الفئات والـpower-ups وابدأ.', en: '2–4 teams on one screen. Pick categories and power-ups, then start.' },
+    modeLocalP: { ar: 'من فريقين لـ 4 فرق', mix: '2–4 teams', en: '2–4 teams' },
+    modeRoomT: { ar: 'اعمل أوضة أونلاين', mix: 'اعمل Room Online', en: 'Host an online room' },
+    modeRoomD: { ar: 'هيديك كود. صحابك يدخلوا بالكود من موبايلاتهم ويجاوبوا معاك.', mix: 'هيديك room code. صحابك يدخلوا من موبايلاتهم ويجاوبوا معاك live.', en: 'You get a code. Friends join from their phones and answer live.' },
+    modeRoomP: { ar: 'لينك + كود', mix: 'link + code', en: 'link + code' },
+    modeJoinT: { ar: 'انضم بكود', mix: 'Join بالكود', en: 'Join with a code' },
+    modeJoinD: { ar: 'معاك كود أوضة؟ اكتبه وادخل مع صحابك.', mix: 'معاك room code؟ اكتبه وادخل.', en: 'Got a room code? Type it and jump in.' },
+    modeJoinP: { ar: 'من غير تسجيل', mix: 'no signup', en: 'no signup' },
+    featTitle: { ar: 'إيه اللي جوه؟', mix: 'What\'s inside?', en: 'What\'s inside?' },
+    feat1: {
+      ar: '{cats} فئة و{qs} سؤال: مصري، دراما، أنمي، ألعاب، رياضة، تريند… وباكدجات Dexter وHarry Potter وMarvel. وكل سؤال فيه صورة ومستوى صعوبة.',
+      mix: '{cats} category و{qs} question: مصري، دراما، أنمي، games، رياضة، Trend… وباكدجات Dexter وHarry Potter وMarvel. كل سؤال بـ image وlevel.',
+      en: '{cats} categories and {qs} questions: Egyptian, drama, anime, games, sports, trends… plus Dexter, Harry Potter and Marvel packs. Every question has artwork and a difficulty level.'
+    },
+    feat2: { ar: '6 وسائل مساعدة: دابل، ريّح، حرامي، أتدلع، رنة، بومب.', mix: '6 power-ups: دابل، ريّح، حرامي، أتدلع، رنة، بومب.', en: '6 power-ups: Double, Rayyeh, Harami, Et-dal3, Ranna, Bomb.' },
+    feat3: {
+      ar: '3 مستويات صعوبة: سهل 100 نقطة، متوسط 200، صعب 300 — والدابل بيضاعف.',
+      mix: '3 difficulty levels: سهل = 100 pts، متوسط = 200، صعب = 300 — والدابل ×2.',
+      en: '3 difficulty levels: Easy = 100 pts, Medium = 200, Hard = 300 — and Double multiplies by 2.'
+    },
+    feat4: { ar: 'أونلاين بكود أوضة من غير حساب — كل واحد يجاوب من موبايله.', mix: 'Online بـ room code من غير account — كل واحد يجاوب من موبايله.', en: 'Online with a room code and no account — everyone answers from their phone.' },
+    footnote: { ar: 'قعدة — نسخة مفتوحة مستوحاة من فكرة فزلكة، بمحتوى جديد وكل الفئات متاحة.', mix: 'قعدة — open rebuild inspired by فزلكة: original content، كل الفئات unlocked.', en: 'Qa3da — an open rebuild inspired by Fazlka: original content, every category unlocked.' },
+
+    back: { ar: 'رجوع', mix: 'Back', en: 'Back' },
+    joinTitle: { ar: 'انضم لأوضة', mix: 'Join Room', en: 'Join a room' },
+    yourName: { ar: 'اسمك', mix: 'Your name', en: 'Your name' },
+    namePh: { ar: 'اكتب اسمك', mix: 'Type your name', en: 'Type your name' },
+    roomCodeLbl: { ar: 'كود الأوضة', mix: 'Room code', en: 'Room code' },
+    enterRoom: { ar: 'ادخل الأوضة', mix: 'Enter Room', en: 'Enter room' },
+    joinHint: { ar: 'الكود من 4 حروف/أرقام. هتلاقيه عند صاحب الأوضة.', mix: 'الكود 4 chars — هتلاقيه عند صاحب الـroom.', en: 'The code is 4 letters/digits — the host has it.' },
+
+    setupTitle: { ar: 'إعداد اللعبة', mix: 'Game Setup', en: 'Game setup' },
+    teamsLbl: { ar: 'الفرق', mix: 'Teams', en: 'Teams' },
+    nTeams: { ar: '{n} فرق', mix: '{n} teams', en: '{n} teams' },
+    qPerTeamLbl: { ar: 'عدد الأسئلة لكل فريق', mix: 'Questions per team', en: 'Questions per team' },
+    nPerTeam: { ar: '{n} لكل فريق', mix: '{n} per team', en: '{n} per team' },
+    powerupsLbl: { ar: 'وسائل المساعدة', mix: 'Power-ups', en: 'Power-ups' },
+    powerAll: { ar: 'كل الوسائل مفتوحة', mix: 'All power-ups unlocked', en: 'All power-ups unlocked' },
+    powerRandom3: { ar: '٣ عشوائية لكل فريق', mix: '3 random per team', en: '3 random per team' },
+    catsLbl: { ar: 'الفئات (مختار {n} — سعة اللوحة {c} سؤال)', mix: 'Categories ({n} picked — board holds {c} questions)', en: 'Categories ({n} picked — board holds {c} questions)' },
+    catsAll: { ar: 'اختار الكل', mix: 'Select all', en: 'Select all' },
+    catsRand: { ar: '{n} فئات عشوائية', mix: '{n} random categories', en: '{n} random categories' },
+    catsClear: { ar: 'مسح', mix: 'Clear', en: 'Clear' },
+    startGame: { ar: 'ابدأ اللعبة 🎯', mix: 'Start Game 🎯', en: 'Start game 🎯' },
+    pickCatsFirst: { ar: 'اختار فئات الأول', mix: 'Pick categories first', en: 'Pick categories first' },
+    needMoreCats: { ar: 'محتاج فئات أكتر ({n} سؤال)', mix: 'Need more categories ({n} questions)', en: 'Need more categories ({n} questions)' },
+    perTeamHint: { ar: 'الأسئلة بتتوزع على الفئات المتختارة تلقائياً — كل ما تختار فئات أكتر، كل ما السعة تكبر.', mix: 'الأسئلة بتتوزع تلقائياً على الفئات المتختارة — فئات أكتر = سعة أكبر.', en: 'Questions spread automatically across your picked categories — more categories, more capacity.' },
+
+    lobbyTitle: { ar: 'اللوبي', mix: 'Lobby', en: 'Lobby' },
+    roomReady: { ar: 'الأوضة جاهزة', mix: 'Room Ready', en: 'Room is ready' },
+    roomThis: { ar: 'الأوضة دي — استنى المضيف يبدأ', mix: 'الأوضة دي — استنى المضيف يبدأ', en: 'This room — waiting for the host to start' },
+    copyLink: { ar: 'انسخ اللينك', mix: 'Copy Link', en: 'Copy link' },
+    linkCopied: { ar: 'اتنسخ اللينك ✓', mix: 'Link copied ✓', en: 'Link copied ✓' },
+    lobbyJoinHint: { ar: 'صحابك يفتحوا اللينك أو يدخلوا الكود من «انضم بكود» — من غير أي حساب.', mix: 'صحابك يفتحوا اللينك أو يدخلوا الكود — no account.', en: 'Friends open the link or join with the code — no account needed.' },
+    pickTeamLbl: { ar: 'اختار فريقك', mix: 'Pick your team', en: 'Pick your team' },
+    clientHint: {
+      ar: 'لما السؤال يظهر لفريقك، هتلاقي 4 اختيارات على موبايلك. أول واحدة صح تاخد النقط.',
+      mix: 'لما السؤال يظهر لفريقك، هتلاقي 4 options على موبايلك — أول واحدة صح تاخد النقط.',
+      en: 'When your team\'s question appears, you get 4 options on your phone. First correct pick takes the points.'
+    },
+    leaveRoom: { ar: 'اخرج من الأوضة', mix: 'Leave Room', en: 'Leave room' },
+    closeRoom: { ar: 'اقفل الأوضة', mix: 'Close Room', en: 'Close room' },
+    catsDetails: { ar: 'الفئات ({n} مختارة — سعة {c} سؤال)', mix: 'Categories ({n} picked — {c} questions)', en: 'Categories ({n} picked — {c} questions)' },
+
+    connOnline: { ar: 'متصل', mix: 'Online', en: 'Online' },
+    connConnecting: { ar: 'بيتصل…', mix: 'Connecting…', en: 'Connecting…' },
+    connReconnecting: { ar: 'بيعيد الاتصال…', mix: 'Reconnecting…', en: 'Reconnecting…' },
+    connOffline: { ar: 'مقطوع', mix: 'Offline', en: 'Offline' },
+    connError: { ar: 'خطأ في الاتصال', mix: 'Connection error', en: 'Connection error' },
+    connClosed: { ar: 'مقفول', mix: 'Closed', en: 'Closed' },
+    connWaitingHost: { ar: 'مستني المضيف…', mix: 'Waiting for host…', en: 'Waiting for the host…' },
+
+    turnPick: { ar: 'دور <b>{t}</b> — اختار فئة', mix: '<b>{t}</b> — pick a category', en: '<b>{t}</b> — pick a category' },
+    turnAnswer: { ar: 'الإجابة على <b>{t}</b>', mix: '{t} — your answer', en: '<b>{t}</b> to answer' },
+    turnHarami: { ar: '🥷 حرامي — الإجابة على <b>{t}</b>', mix: '🥷 Harami — {t} answers', en: '🥷 Harami — <b>{t}</b> to answer' },
+    turnBomb: { ar: '💣 بومب — الإجابة على <b>{t}</b>', mix: '💣 Bomb — {t} answers', en: '💣 Bomb — <b>{t}</b> to answer' },
+    turnResult: { ar: 'النتيجة', mix: 'Result', en: 'Result' },
+    turnEnded: { ar: 'اللعبة خلصت', mix: 'Game Over', en: 'Game over' },
+    boardTitle: { ar: 'اختار فئة', mix: 'Pick a Category', en: 'Pick a category' },
+    boardTitleClient: { ar: 'اللوحة', mix: 'Board', en: 'Board' },
+    boardProgress: { ar: 'سؤال {a} من {b}', mix: 'Question {a}/{b}', en: 'Question {a} of {b}' },
+    waitingPick: { ar: 'مستنيين {t} يختاروا فئة 👀', mix: 'Waiting for {t} to pick 👀', en: 'Waiting for {t} to pick a category 👀' },
+    revealShow: { ar: 'اعرض الإجابة', mix: 'Show Answer', en: 'Show answer' },
+    revealHide: { ar: 'اخفي الإجابة', mix: 'Hide Answer', en: 'Hide answer' },
+    answerLbl: { ar: 'الإجابة', mix: 'Answer', en: 'Answer' },
+    judgeOk: { ar: 'صح ✅', mix: 'Correct ✅', en: 'Correct ✅' },
+    judgeNo: { ar: 'غلط ❌', mix: 'Wrong ❌', en: 'Wrong ❌' },
+    manualOk: { ar: 'صح يدوي ✅', mix: 'Force Correct ✅', en: 'Force correct ✅' },
+    manualNo: { ar: 'غلط يدوي ❌', mix: 'Force Wrong ❌', en: 'Force wrong ❌' },
+    yourTurn: { ar: 'دورك! اختار إجابة واحدة صح.', mix: 'Your turn! Pick one correct answer.', en: 'Your turn! Pick one correct answer.' },
+    waitingAnswer: { ar: 'مستنيين إجابة {t}…', mix: 'Waiting for {t} to answer…', en: 'Waiting for {t} to answer…' },
+    hostTip: {
+      ar: 'المضيف: يجاوب من الشاشة أو يسيب الفريق يجاوب من موبايله',
+      mix: 'Host: جاوب من الشاشة أو سيب الفريق يجاوب من موبايله',
+      en: 'Host: answer on this screen or let the team answer from their phones'
+    },
+    waitingHostNext: { ar: 'مستنيين المضيف يكمل…', mix: 'Waiting for the host…', en: 'Waiting for the host…' },
+    nextQ: { ar: 'السؤال اللي بعده ←', mix: 'Next Question ←', en: 'Next question ←' },
+    finalResultBtn: { ar: 'النتيجة النهائية 🏁', mix: 'Final Results 🏁', en: 'Final results 🏁' },
+    resultOk: { ar: 'إجابة صح!', mix: 'Correct!', en: 'Correct!' },
+    resultBad: { ar: 'إجابة غلط', mix: 'Wrong answer', en: 'Wrong answer' },
+    answerWas: { ar: 'الإجابة الصح: <b>{a}</b>', mix: 'Correct answer: <b>{a}</b>', en: 'Correct answer: <b>{a}</b>' },
+    newGame: { ar: 'لعبة جديدة', mix: 'New Game', en: 'New game' },
+    backToLobby: { ar: 'ارجع للوبي', mix: 'Back to Lobby', en: 'Back to lobby' },
+    waitingNewGame: { ar: 'مستنيين المضيف يبدأ لعبة جديدة…', mix: 'Waiting for the host to start a new game…', en: 'Waiting for the host to start a new game…' },
+    tie: { ar: 'تعادل! 🤝', mix: 'Tie! 🤝', en: 'Tie! 🤝' },
+    winner: { ar: 'كسب {t}! 🏆', mix: '{t} wins! 🏆', en: '{t} wins! 🏆' },
+    seconds: { ar: '{n} ث', mix: '{n}s', en: '{n}s' },
+    tagDouble: { ar: '×2 دابل', mix: '×2 Double', en: '×2 Double' },
+    tagRaye: { ar: '🙅 ريّح', mix: '🙅 Rayyeh', en: '🙅 Rayyeh' },
+    tagHarami: { ar: '🥷 حرامي', mix: '🥷 Harami', en: '🥷 Harami' },
+    tagBomb: { ar: '💣 بومب', mix: '💣 Bomb', en: '💣 Bomb' },
+    tagAttempts: { ar: '✌️ {n} محاولات', mix: '✌️ {n} tries', en: '✌️ {n} tries' },
+    tagYear: { ar: 'سنة ±1', mix: 'Year ±1', en: 'Year ±1' },
+    level1: { ar: 'سهل', mix: 'Easy', en: 'Easy' },
+    level2: { ar: 'متوسط', mix: 'Medium', en: 'Medium' },
+    level3: { ar: 'صعب', mix: 'Hard', en: 'Hard' },
+    pts: { ar: '{n} نقطة', mix: '{n} pts', en: '{n} pts' },
+    tfTrue: { ar: 'صح ✅', mix: 'True ✅', en: 'True ✅' },
+    tfFalse: { ar: 'غلط ❌', mix: 'False ❌', en: 'False ❌' },
+    noteOk: { ar: 'إجابة صح', mix: 'إجابة صح', en: 'Correct answer' },
+    noteOkDouble: { ar: 'إجابة صح — والدابل ضاعفت!', mix: 'إجابة صح — Double ×2!', en: 'Correct — and Double multiplied it!' },
+    noteBad: { ar: 'إجابة غلط', mix: 'إجابة غلط', en: 'Wrong answer' },
+    noteHaramiOk: { ar: 'الحرامي جاوب صح — السؤال بقى ليه!', mix: 'الحرامي جاوب صح — السؤال بقى ليه!', en: 'The thief answered correctly — the question is theirs!' },
+    noteHaramiBad: { ar: 'الحرامي غلط — النقط رجعت لصاحب السؤال', mix: 'الحرامي غلط — النقط رجعت لصاحب السؤال', en: 'The thief missed — points go back to the question owner' },
+    noteBombOk: { ar: 'جاوب السؤال المرمي — خد النقط', mix: 'جاوب السؤال المرمي — خد النقط', en: 'Answered the thrown question — points taken' },
+    noteBombBad: { ar: 'اللي اترمي عليه السؤال غلط — نقص نقط', mix: 'اللي اترمي عليه السؤال غلط — نقص نقط', en: 'Missed the thrown question — points deducted' },
+    pwrGone: { ar: 'خلصت', mix: 'used', en: 'used' },
+    toastRanna: { ar: '📞 رنة: 30 ثانية زيادة', mix: '📞 Ranna: +30 seconds', en: '📞 Ranna: +30 seconds' },
+    toastRannaTeam: { ar: '📞 الفريق استخدم رنة: 30 ثانية زيادة', mix: '📞 Team used Ranna: +30 seconds', en: '📞 Team used Ranna: +30 seconds' },
+    toastNoServer: { ar: 'تعذر الاتصال بالسيرفر. جرّب تاني.', mix: 'تعذر الاتصال بالسيرفر. جرّب تاني.', en: 'Couldn\'t reach the server. Try again.' },
+    toastBadCode: { ar: 'اكتب كود صح (4 حروف/أرقام)', mix: 'Enter a valid 4-character code', en: 'Enter a valid 4-character code' },
+    toastPickCat: { ar: 'اختار فئة واحدة على الأقل', mix: 'Pick at least one category', en: 'Pick at least one category' },
+    toastNeedCats: { ar: 'اختار فئات أكتر عشان تكفي الأسئلة', mix: 'Pick more categories — not enough questions', en: 'Pick more categories — not enough questions' },
+
+    pwrDouble: { ar: 'دابل', mix: 'دابل ×2', en: 'Double' },
+    pwrRaye: { ar: 'ريّح', mix: 'ريّح', en: 'Rayyeh' },
+    pwrHarami: { ar: 'حرامي', mix: 'حرامي', en: 'Harami' },
+    pwrEtdal3: { ar: 'أتدلع', mix: 'أتدلع', en: 'Et-dal3' },
+    pwrRanna: { ar: 'رنة', mix: 'رنة', en: 'Ranna' },
+    pwrBomb: { ar: 'بومب', mix: 'بومب', en: 'Bomb' },
+    pwrDoubleD: { ar: 'ضعف نقط السؤال لو جاوبت صح', mix: 'ضعف نقط السؤال لو جاوبت صح', en: 'Double the question points if you answer correctly' },
+    pwrRayeD: { ar: 'امنع الفريق التاني يسرق سؤالك', mix: 'امنع الفريق التاني يسرق سؤالك', en: 'Stop the other team from stealing your question' },
+    pwrHaramiD: { ar: 'اسرق سؤال خصمك — لو غلطت النقط تروح ليه', mix: 'اسرق سؤال خصمك — لو غلطت النقط تروح ليه', en: 'Steal your rival\'s question — miss it and the points go to them' },
+    pwrEtdal3D: { ar: 'إجابتين بدل إجابة', mix: 'إجابتين بدل إجابة', en: 'Two answers instead of one' },
+    pwrRannaD: { ar: 'كلم صاحبك 30 ثانية زيادة', mix: 'كلم صاحبك 30 ثانية زيادة', en: 'Call a friend — 30 extra seconds' },
+    pwrBombD: { ar: 'ارمي السؤال للفريق التاني — لو غلط ينقص', mix: 'ارمي السؤال للفريق التاني — لو غلط ينقص', en: 'Throw the question to the other team — miss and they lose points' }
+  };
+  var PWR_LABEL = { double: 'pwrDouble', rayeh: 'pwrRaye', harami: 'pwrHarami', etdal3: 'pwrEtdal3', ranna: 'pwrRanna', bomb: 'pwrBomb' };
+  var PWR_DESC = { double: 'pwrDoubleD', rayeh: 'pwrRayeD', harami: 'pwrHaramiD', etdal3: 'pwrEtdal3D', ranna: 'pwrRannaD', bomb: 'pwrBombD' };
+  var PWR_ICON = { double: '×2', rayeh: '🙅', harami: '🥷', etdal3: '✌️', ranna: '📞', bomb: '💣' };
 
   var S = {
     screen: 'home',
-    role: 'host',          // 'host' = local device or room host; 'client' = room guest
+    role: 'host',
     local: true,
+    lang: 'mix',
     me: { id: NET.newId(), name: '', team: 0 },
     joinCode: '',
     setup: {
       names: ['الفريق الأزرق', 'الفريق الأحمر', 'الفريق الأخضر', 'الفريق البنفسجي'],
-      teamCount: 2, perTeam: 4, powerMode: 'all',
+      teamCount: 2, perTeam: 5, powerMode: 'all',
       cats: {}, groupFilter: 'الكل'
     },
     room: {
@@ -39,6 +210,12 @@
     timers: { ping: null, beat: null }
   };
 
+  function t(key, vars) {
+    var o = T[key];
+    var s = o ? (o[S.lang] || o.ar) : key;
+    if (vars) s = s.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] != null ? vars[k] : m; });
+    return s;
+  }
   function $(sel, root) { return (root || document).querySelector(sel); }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) {
@@ -48,31 +225,79 @@
   function g() { return S.env.g; }
   function canControl() { return S.role === 'host'; }
   function cleanName(s) { return String(s == null ? '' : s).replace(/[\u0000-\u001f<>]/g, '').trim().slice(0, 16) || 'لاعب'; }
-  function selIds() { return CATS.filter(function (c) { return S.setup.cats[c.id]; }).map(function (c) { return c.id; }); }
+  function selCats() { return CATS.filter(function (c) { return S.setup.cats[c.id]; }); }
+  function selIds() { return selCats().map(function (c) { return c.id; }); }
   function randCats(n) {
     var out = {};
     E.shuffle(CATS.map(function (c) { return c.id; }), Math.random).slice(0, n).forEach(function (id) { out[id] = 1; });
     return out;
   }
+  function perCategoryFor(catList, perTeam, teams) {
+    return Math.max(3, Math.ceil((perTeam * teams) / Math.max(1, catList.length)));
+  }
+  function capacityFor(catList, perTeam, teams) {
+    var pc = perCategoryFor(catList, perTeam, teams);
+    return catList.reduce(function (n, c) { return n + Math.min(pc, c.qs.length); }, 0);
+  }
+  function pwrName(pid) { return t(PWR_LABEL[pid] || pid); }
+  function pwrDesc(pid) { return t(PWR_DESC[pid] || pid); }
+
+  /* question text / answer localized */
+  function qMain(c) {
+    if (S.lang === 'en' && c.en && c.en.q) return c.en.q;
+    return c.q;
+  }
+  function qSub(c) {
+    if (S.lang === 'mix' && c.en && c.en.q) return c.en.q;
+    if (S.lang === 'en' && !(c.en && c.en.q)) return c.q;
+    return '';
+  }
+  function aMain(c) {
+    if (c.type === 'tf') {
+      var isTrue = String(c.a).trim() === 'صح';
+      return isTrue ? t('tfTrue') : t('tfFalse');
+    }
+    if (S.lang === 'en' && c.en && c.en.a) return c.en.a;
+    return c.a;
+  }
+  function optText(o) {
+    if (o === '__true') return t('tfTrue');
+    if (o === '__false') return t('tfFalse');
+    return o;
+  }
+  function levelName(d) { return t('level' + d); }
+  function levelEmoji(d) { return d === 1 ? '🟢' : d === 2 ? '🟡' : '🔴'; }
 
   var toastTimer = null;
   function toast(msg) {
-    var t = $('#toast'); if (!t) return;
-    t.textContent = msg; t.classList.remove('hidden');
+    var el = $('#toast'); if (!el) return;
+    el.textContent = msg; el.classList.remove('hidden');
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () { t.classList.add('hidden'); }, 2400);
+    toastTimer = setTimeout(function () { el.classList.add('hidden'); }, 2400);
   }
 
-  /* ---------------- theme ---------------- */
+  /* ---------------- theme / lang ---------------- */
   function applyTheme(theme) {
     document.documentElement.dataset.theme = theme;
     try { localStorage.setItem('qa3da-theme', theme); } catch (e) {}
     var b = $('#themeBtn');
     if (b) b.textContent = theme === 'dark' ? '☀️' : '🌙';
   }
-  function toggleTheme() {
-    applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark');
+  function toggleTheme() { applyTheme(document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark'); }
+
+  function applyLang(lang) {
+    S.lang = (lang === 'ar' || lang === 'en') ? lang : 'mix';
+    var html = document.documentElement;
+    html.lang = S.lang === 'en' ? 'en' : 'ar';
+    html.dir = S.lang === 'en' ? 'ltr' : 'rtl';
+    html.dataset.lang = S.lang;
+    try { localStorage.setItem('qa3da-lang', S.lang); } catch (e) {}
   }
+  function cycleLang() {
+    applyLang(S.lang === 'ar' ? 'mix' : S.lang === 'mix' ? 'en' : 'ar');
+    render();
+  }
+  function langLabel() { return S.lang === 'ar' ? 'ع' : S.lang === 'mix' ? 'AR+EN' : 'EN'; }
 
   /* ---------------- connection ---------------- */
   function roomStatus(st) {
@@ -88,7 +313,6 @@
     return changed;
   }
 
-  /* Host/local -> broadcast full envelope. Local: no-op. */
   function broadcast() {
     if (S.local || !S.room.net || S.role !== 'host') return;
     var now = Date.now();
@@ -97,7 +321,7 @@
     S.env.now = now;
     S.room.net.publish('s', {
       k: 's', rev: S.rev, host: S.room.hostId, hostName: S.room.hostName,
-      screen: S.screen, code: S.room.code,
+      screen: S.screen, code: S.room.code, lang: S.lang,
       perTeam: S.setup.perTeam, powerMode: S.setup.powerMode,
       g: S.env.g, timerEnd: S.env.timerEnd || 0, timerTotal: S.env.timerTotal || QUESTION_MS,
       now: now, players: S.room.players
@@ -127,7 +351,7 @@
     if (pid === 'ranna' && st.phase === 'question') {
       S.env.timerEnd = (S.env.timerEnd || Date.now()) + RANNA_MS;
       S.env.timerTotal = (S.env.timerTotal || QUESTION_MS) + RANNA_MS;
-      toast('📞 رنة: 30 ثانية زيادة');
+      toast(t('toastRanna'));
     }
     afterChange();
   }
@@ -216,7 +440,7 @@
           if (pid === 'ranna' && st2.phase === 'question') {
             S.env.timerEnd = (S.env.timerEnd || Date.now()) + RANNA_MS;
             S.env.timerTotal = (S.env.timerTotal || QUESTION_MS) + RANNA_MS;
-            toast('📞 الفريق استخدم رنة: 30 ثانية زيادة');
+            toast(t('toastRannaTeam'));
           }
           afterChange();
         }
@@ -256,7 +480,7 @@
     S.room.status = 'connecting';
     S.env.g = null; S.env.timerEnd = 0;
     S.setup.cats = randCats(10);
-    S.setup.perTeam = 4;
+    S.setup.perTeam = 5;
     S.setup.powerMode = 'all';
     S.setup.groupFilter = 'الكل';
     S.screen = 'lobby';
@@ -269,7 +493,7 @@
       broadcast(); render();
     }).catch(function () {
       S.room.status = 'error';
-      toast('تعذر الاتصال بالسيرفر. جرّب تاني.');
+      toast(t('toastNoServer'));
       render();
     });
   }
@@ -297,7 +521,7 @@
 
   function joinRoom() {
     var code = NET.normalizeCode(S.joinCode);
-    if (code.length < 4) { toast('اكتب كود صح (4 حروف/أرقام)'); return; }
+    if (code.length < 4) { toast(t('toastBadCode')); return; }
     S.me.name = cleanName(S.me.name || 'لاعب');
     if (S.room.net) { try { S.room.net.close(); } catch (e) {} S.room.net = null; }
     S.local = false; S.role = 'client';
@@ -315,14 +539,14 @@
     }).catch(function () {
       S.room.status = 'error';
       S.screen = 'join';
-      toast('تعذر الاتصال بالسيرفر. جرّب تاني.');
+      toast(t('toastNoServer'));
       render();
     });
   }
 
-  function pickTeamClient(t) {
+  function pickTeamClient(team) {
     if (S.role !== 'client') return;
-    S.me.team = t === 1 ? 1 : 0;
+    S.me.team = team === 1 ? 1 : 0;
     if (S.room.net) S.room.net.publish('a', { k: 'a', from: S.me.id, type: 'team', team: S.me.team });
     render();
   }
@@ -337,17 +561,23 @@
   }
 
   /* ---------------- game start ---------------- */
+  function catMeta() {
+    return selCats().map(function (c) {
+      return { id: c.id, name: c.name, icon: c.icon, color: c.color, qsCount: c.qs.length };
+    });
+  }
+
   function startLocalMatch() {
     var sc = S.setup;
-    var ids = selIds();
-    var capacity = ids.length * 3;
-    if (!ids.length) { toast('اختار فئة واحدة على الأقل'); return; }
-    if (capacity < sc.perTeam * sc.teamCount) { toast('اختار فئات أكتر عشان تكفي الأسئلة'); return; }
+    var cats = selCats();
+    var need = sc.perTeam * sc.teamCount;
+    if (!cats.length) { toast(t('toastPickCat')); return; }
+    if (capacityFor(cats, sc.perTeam, sc.teamCount) < need) { toast(t('toastNeedCats')); return; }
     var names = sc.names.slice(0, sc.teamCount);
     S.local = true; S.role = 'host';
     S.env.g = E.createMatch({
-      names: names, categories: ids.map(function (id) { return CAT[id]; }),
-      perTeam: sc.perTeam, perCategory: 3, powerups: sc.powerMode, seed: Date.now()
+      names: names, categories: catMeta(),
+      perTeam: sc.perTeam, powerups: sc.powerMode, seed: Date.now()
     });
     S.env.timerEnd = 0; S.env.timerTotal = QUESTION_MS;
     S.ui.reveal = false;
@@ -358,13 +588,13 @@
   function startRoomMatch() {
     if (S.role !== 'host' || S.local) return;
     var sc = S.setup;
-    var ids = selIds();
-    if (!ids.length) { toast('اختار فئة واحدة على الأقل'); return; }
-    if (ids.length * 3 < sc.perTeam * 2) { toast('اختار فئات أكتر'); return; }
+    var cats = selCats();
+    if (!cats.length) { toast(t('toastPickCat')); return; }
+    if (capacityFor(cats, sc.perTeam, 2) < sc.perTeam * 2) { toast(t('toastNeedCats')); return; }
     S.env.g = E.createMatch({
       names: [sc.names[0], sc.names[1]],
-      categories: ids.map(function (id) { return CAT[id]; }),
-      perTeam: sc.perTeam, perCategory: 3, powerups: sc.powerMode, seed: Date.now()
+      categories: catMeta(),
+      perTeam: sc.perTeam, powerups: sc.powerMode, seed: Date.now()
     });
     S.env.timerEnd = 0; S.env.timerTotal = QUESTION_MS;
     S.screen = 'game';
@@ -373,9 +603,7 @@
 
   function playAgain() {
     if (!canControl()) return;
-    if (S.local) {
-      S.env.g = null; S.screen = 'setup'; render(); return;
-    }
+    if (S.local) { S.env.g = null; S.screen = 'setup'; render(); return; }
     S.env.g = null; S.env.timerEnd = 0;
     S.screen = 'lobby';
     broadcast(); render();
@@ -388,7 +616,7 @@
     return S.env.timerEnd - now;
   }
 
-  function updateTimerDom(st) {
+  function updateTimerDom() {
     var fill = document.getElementById('timerFill');
     var num = document.getElementById('timerNum');
     var box = document.getElementById('timerBox');
@@ -397,14 +625,14 @@
     var total = S.env.timerTotal || QUESTION_MS;
     var pct = Math.max(0, Math.min(100, (rem / total) * 100));
     fill.style.width = pct.toFixed(1) + '%';
-    num.textContent = Math.ceil(rem / 1000) + ' ث';
+    num.textContent = t('seconds', { n: Math.ceil(rem / 1000) });
     box.classList.toggle('low', rem <= 10000);
   }
 
   function tick() {
     var st = g();
     if (S.screen === 'game' && st && st.phase === 'question') {
-      updateTimerDom(st);
+      updateTimerDom();
       if (canControl() && remainingMs() <= 0 && !S.ui.busy) {
         S.ui.busy = true;
         var r = E.judge(st, false);
@@ -413,7 +641,6 @@
         S.ui.busy = false;
       }
     }
-    // connection chip freshness (client)
     var chip = document.getElementById('connChip');
     if (chip && S.role === 'client') {
       var fresh = S.room.hostId && (Date.now() - S.room.lastHeard < 15000);
@@ -422,59 +649,55 @@
       var lbl = chip.querySelector('span');
       if (lbl) {
         var s = S.room.status;
-        lbl.textContent = s === 'online' ? (fresh || !S.room.hostId ? (fresh ? 'متصل' : 'مستني المضيف…') : 'مستني المضيف…')
-          : s === 'connecting' ? 'بيتصل…' : s === 'reconnecting' ? 'بيعيد الاتصال…' : s === 'offline' ? 'مقطوع' : s === 'error' ? 'خطأ في الاتصال' : 'مقفول';
+        lbl.textContent = s === 'online' ? (fresh || !S.room.hostId ? (fresh ? t('connOnline') : t('connWaitingHost')) : t('connWaitingHost'))
+          : s === 'connecting' ? t('connConnecting') : s === 'reconnecting' ? t('connReconnecting') : s === 'offline' ? t('connOffline') : s === 'error' ? t('connError') : t('connClosed');
       }
     }
   }
 
   /* ---------------- views ---------------- */
   function viewHome() {
-    return '' +
-    '<section class="hero reveal">' +
-      '<span class="hero-kicker">✦ كل الفئات مفتوحة — من غير حساب</span>' +
-      '<h1>قعدة<span>.</span></h1>' +
-      '<p>لعبة أسئلة جماعية مصرية: فرق، فئات، 6 وسائل مساعدة، وسؤال كل دور. العب على جهاز واحد أو مع صحابك أونلاين بكود.</p>' +
-      '<div class="stats">' +
-        '<div class="stat"><b>' + CATS.length + '</b> فئة</div>' +
-        '<div class="stat"><b>' + TOTAL_Q + '</b> سؤال</div>' +
-        '<div class="stat"><b>6</b> وسائل مساعدة</div>' +
-        '<div class="stat"><b>0</b> حساب</div>' +
+    function stat(num, label) { return '<div class="stat"><b>' + num + '</b> ' + label + '</div>'; }
+    return '<section class="hero reveal">' +
+        '<div class="hero-glow" aria-hidden="true"></div>' +
+        '<span class="hero-kicker">✦ ' + t('homeKicker') + '</span>' +
+        '<h1>قعدة<span class="dot">.</span></h1>' +
+        '<p>' + t('homeP') + '</p>' +
+        '<div class="stats">' + stat(CATS.length, t('statCats')) + stat(TOTAL_Q, t('statQs')) + stat(6, t('statPower')) + stat(0, t('statAcc')) + '</div>' +
+      '</section>' +
+      '<div class="mode-grid">' +
+        '<button class="mode wide" data-act="start-local">' +
+          '<span class="mode-ico">📱</span>' +
+          '<span class="mode-body"><h3>' + t('modeLocalT') + '</h3><p>' + t('modeLocalD') + '</p><span class="pill">' + t('modeLocalP') + '</span></span>' +
+        '</button>' +
+        '<button class="mode" data-act="create-room">' +
+          '<span class="mode-ico">🟢</span>' +
+          '<span class="mode-body"><h3>' + t('modeRoomT') + '</h3><p>' + t('modeRoomD') + '</p><span class="pill">' + t('modeRoomP') + '</span></span>' +
+        '</button>' +
+        '<button class="mode" data-act="open-join">' +
+          '<span class="mode-ico">🔑</span>' +
+          '<span class="mode-body"><h3>' + t('modeJoinT') + '</h3><p>' + t('modeJoinD') + '</p><span class="pill">' + t('modeJoinP') + '</span></span>' +
+        '</button>' +
       '</div>' +
-    '</section>' +
-    '<div class="mode-grid">' +
-      '<button class="mode wide" data-act="start-local">' +
-        '<span class="mode-ico">📱</span>' +
-        '<span><h3>العب على الجهاز</h3><p>فرق متقابلة على شاشة واحدة. اختار الفئات ووسائل المساعدة وابدأ.</p><span class="pill">من فريقين لـ 4 فرق</span></span>' +
-      '</button>' +
-      '<button class="mode" data-act="create-room">' +
-        '<span class="mode-ico">🟢</span>' +
-        '<span><h3>اعمل أوضة أونلاين</h3><p>هيديك كود. صحابك يدخلوا بالكود من موبايلاتهم ويجاوبوا معاك.</p><span class="pill">لينك + كود</span></span>' +
-      '</button>' +
-      '<button class="mode" data-act="open-join">' +
-        '<span class="mode-ico">🔑</span>' +
-        '<span><h3>انضم بكود</h3><p>معاك كود أوضة؟ اكتبه وادخل مع صحابك.</p><span class="pill">من غير تسجيل</span></span>' +
-      '</button>' +
-    '</div>' +
-    '<div class="card">' +
-      '<h3 style="margin:0 0 6px;font-size:17px">إيه اللي جوه؟</h3>' +
-      '<ul class="feature-list">' +
-        '<li>' + CATS.length + ' فئة: مصري، دراما، أنمي، ألعاب، رياضة، معلومات… وباكدجات Dexter وHarry Potter وMarvel وكمان.</li>' +
-        '<li>6 وسائل مساعدة زي الأصلية: دابل، ريّح، حرامي، أتدلع، رنة، بومب.</li>' +
-        '<li>أونلاين: كل واحد يجاوب من موبايله بأربع اختيارات — أول إجابة صح تاخد النقط.</li>' +
-        '<li>كل حاجة على جهازك. مفيش تسجيل ولا حساب.</li>' +
-      '</ul>' +
-    '</div>' +
-    '<div class="footnote">قعدة — نسخة مفتوحة مستوحاة من فكرة فزلكة، بمحتوى جديد وكل الفئات متاحة.</div>';
+      '<div class="card">' +
+        '<h3 class="card-title">' + t('featTitle') + '</h3>' +
+        '<ul class="feature-list">' +
+          '<li>' + t('feat1', { cats: CATS.length, qs: TOTAL_Q }) + '</li>' +
+          '<li>' + t('feat2') + '</li>' +
+          '<li>' + t('feat3') + '</li>' +
+          '<li>' + t('feat4') + '</li>' +
+        '</ul>' +
+      '</div>' +
+      '<div class="footnote">' + t('footnote') + '</div>';
   }
 
   function viewJoin() {
     return '<section class="card reveal">' +
-      '<div class="section-title"><h2>انضم لأوضة</h2><button class="btn ghost small" data-act="goto-home">رجوع</button></div>' +
-      '<div class="field"><label>اسمك</label><input class="input" data-bind="join-name" maxlength="16" placeholder="اكتب اسمك" value="' + esc(S.me.name) + '"></div>' +
-      '<div class="field"><label>كود الأوضة</label><input class="input code-input" data-bind="join-code" maxlength="6" placeholder="ABCD" value="' + esc(S.joinCode) + '"></div>' +
-      '<button class="btn block" data-act="join-submit">ادخل الأوضة</button>' +
-      '<p class="muted small" style="margin-top:10px">الكود من 4 حروف/أرقام. هتلاقيه عند صاحب الأوضة.</p>' +
+      '<div class="section-title"><h2>' + t('joinTitle') + '</h2><button class="btn ghost small" data-act="goto-home">' + t('back') + '</button></div>' +
+      '<div class="field"><label>' + t('yourName') + '</label><input class="input" data-bind="join-name" maxlength="16" placeholder="' + esc(t('namePh')) + '" value="' + esc(S.me.name) + '"></div>' +
+      '<div class="field"><label>' + t('roomCodeLbl') + '</label><input class="input code-input" data-bind="join-code" maxlength="6" placeholder="ABCD" value="' + esc(S.joinCode) + '"></div>' +
+      '<button class="btn block" data-act="join-submit">' + t('enterRoom') + '</button>' +
+      '<p class="muted small" style="margin-top:10px">' + t('joinHint') + '</p>' +
     '</section>';
   }
 
@@ -489,18 +712,19 @@
       return '<button class="chip ' + (sc.groupFilter === gr ? 'on' : '') + '" data-act="group-filter" data-g="' + esc(gr) + '">' + esc(gr) + '</button>';
     }).join('');
     var tiles = list.map(function (c) {
-      return '<button class="cat-pick ' + (sc.cats[c.id] ? 'on' : '') + '" data-act="toggle-cat" data-id="' + c.id + '">' +
-        '<span class="ico">' + c.icon + '</span><span class="nm">' + esc(c.name) + '<div class="cnt">' + c.qs.length + ' سؤال</div></span></button>';
+      return '<button class="cat-pick ' + (sc.cats[c.id] ? 'on' : '') + '" data-act="toggle-cat" data-id="' + c.id + '" style="--c:' + c.color + '">' +
+        '<span class="cat-art" style="background:linear-gradient(140deg,' + ART.shade(c.color, .25) + ',' + c.color + ')">' + ART.motif(c.id, 'mini-motif') + '</span>' +
+        '<span class="cat-pick-body"><span class="nm">' + esc(c.name) + '</span><span class="cnt">' + c.qs.length + ' ' + esc(t('statQs')) + '</span></span></button>';
     }).join('');
     return '<div class="chip-row">' + chips + '</div><div class="cat-grid">' + tiles + '</div>';
   }
 
   function viewSetup() {
     var sc = S.setup;
-    var selCount = selIds().length;
-    var capacity = selCount * 3;
+    var cats = selCats();
+    var capacity = capacityFor(cats, sc.perTeam, sc.teamCount);
     var need = sc.perTeam * sc.teamCount;
-    var canStart = selCount > 0 && capacity >= need;
+    var canStart = cats.length > 0 && capacity >= need;
 
     var teamRows = '';
     for (var i = 0; i < sc.teamCount; i++) {
@@ -509,33 +733,35 @@
     }
 
     var countBtns = [2, 3, 4].map(function (n) {
-      return '<button class="' + (sc.teamCount === n ? 'on' : '') + '" data-act="setup-count" data-n="' + n + '">' + n + ' فرق</button>';
+      return '<button class="' + (sc.teamCount === n ? 'on' : '') + '" data-act="setup-count" data-n="' + n + '">' + t('nTeams', { n: n }) + '</button>';
     }).join('');
-    var perteamBtns = [3, 4, 5].map(function (n) {
-      return '<button class="' + (sc.perTeam === n ? 'on' : '') + '" data-act="setup-perteam" data-n="' + n + '">' + n + ' لكل فريق</button>';
+    var perteamBtns = PER_TEAM_OPTIONS.map(function (n) {
+      return '<button class="' + (sc.perTeam === n ? 'on' : '') + '" data-act="setup-perteam" data-n="' + n + '">' + t('nPerTeam', { n: n }) + '</button>';
     }).join('');
     var powerBtns =
-      '<button class="' + (sc.powerMode === 'all' ? 'on' : '') + '" data-act="setup-power" data-m="all">كل الوسائل مفتوحة</button>' +
-      '<button class="' + (sc.powerMode === 'random3' ? 'on' : '') + '" data-act="setup-power" data-m="random3">٣ عشوائية لكل فريق</button>';
+      '<button class="' + (sc.powerMode === 'all' ? 'on' : '') + '" data-act="setup-power" data-m="all">' + t('powerAll') + '</button>' +
+      '<button class="' + (sc.powerMode === 'random3' ? 'on' : '') + '" data-act="setup-power" data-m="random3">' + t('powerRandom3') + '</button>';
+    var randCount = Math.max(8, Math.ceil(need / 3));
 
     return '<section class="card reveal">' +
-      '<div class="section-title"><h2>إعداد اللعبة</h2><button class="btn ghost small" data-act="goto-home">رجوع</button></div>' +
-      '<div class="field"><label>الفرق</label>' +
+      '<div class="section-title"><h2>' + t('setupTitle') + '</h2><button class="btn ghost small" data-act="goto-home">' + t('back') + '</button></div>' +
+      '<div class="field"><label>' + t('teamsLbl') + '</label>' +
         '<div class="seg" style="margin-bottom:10px">' + countBtns + '</div>' + teamRows +
       '</div>' +
-      '<div class="field"><label>عدد الأسئلة لكل فريق</label><div class="seg">' + perteamBtns + '</div></div>' +
-      '<div class="field"><label>وسائل المساعدة</label><div class="seg">' + powerBtns + '</div></div>' +
+      '<div class="field"><label>' + t('qPerTeamLbl') + '</label><div class="seg seg-wrap">' + perteamBtns + '</div>' +
+        '<p class="muted small" style="margin:8px 0 0">' + t('perTeamHint') + '</p></div>' +
+      '<div class="field"><label>' + t('powerupsLbl') + '</label><div class="seg">' + powerBtns + '</div></div>' +
       '<div class="field">' +
-        '<label>الفئات (مختار ' + selCount + ' — سعة اللوحة ' + capacity + ' سؤال)</label>' +
+        '<label>' + t('catsLbl', { n: cats.length, c: capacity }) + '</label>' +
         '<div class="btn-row" style="margin-bottom:8px">' +
-          '<button class="btn ghost small" data-act="cats-all">اختار الكل</button>' +
-          '<button class="btn ghost small" data-act="cats-rand">' + Math.max(8, Math.ceil(need / 3)) + ' فئات عشوائية</button>' +
-          '<button class="btn ghost small" data-act="cats-clear">مسح</button>' +
+          '<button class="btn ghost small" data-act="cats-all">' + t('catsAll') + '</button>' +
+          '<button class="btn ghost small" data-act="cats-rand">' + t('catsRand', { n: randCount }) + '</button>' +
+          '<button class="btn ghost small" data-act="cats-clear">' + t('catsClear') + '</button>' +
         '</div>' +
         catPickerHTML() +
       '</div>' +
-      '<div class="sticky-cta"><button class="btn block" data-act="setup-start" ' + (canStart ? '' : 'disabled') + '>' +
-        (canStart ? 'ابدأ اللعبة 🎯' : (selCount === 0 ? 'اختار فئات الأول' : 'محتاج فئات أكتر (' + need + ' سؤال)')) +
+      '<div class="sticky-cta"><button class="btn block btn-hero" data-act="setup-start" ' + (canStart ? '' : 'disabled') + '>' +
+        (canStart ? t('startGame') : (cats.length === 0 ? t('pickCatsFirst') : t('needMoreCats', { n: need }))) +
       '</button></div>' +
     '</section>';
   }
@@ -543,70 +769,70 @@
   function statusChip() {
     var s = S.room.status;
     var cls = s === 'online' ? 'online' : (s === 'connecting' || s === 'reconnecting') ? '' : 'offline';
-    var txt = s === 'online' ? 'متصل' : s === 'connecting' ? 'بيتصل…' : s === 'reconnecting' ? 'بيعيد الاتصال…' : s === 'offline' ? 'مقطوع' : s === 'error' ? 'خطأ في الاتصال' : 'مقفول';
+    var txt = s === 'online' ? t('connOnline') : s === 'connecting' ? t('connConnecting') : s === 'reconnecting' ? t('connReconnecting') : s === 'offline' ? t('connOffline') : s === 'error' ? t('connError') : t('connClosed');
     return '<span class="chip-status ' + cls + '" id="connChip"><i class="dotl"></i><span>' + txt + '</span></span>';
   }
 
   function playersHTML(names) {
     var pl = S.room.players || {};
-    return '<div class="players">' + [0, 1].map(function (t) {
-      var list = Object.keys(pl).filter(function (id) { return pl[id] && pl[id].team === t; })
+    return '<div class="players">' + [0, 1].map(function (tm) {
+      var list = Object.keys(pl).filter(function (id) { return pl[id] && pl[id].team === tm; })
         .map(function (id) { return '<li>' + esc(pl[id].name) + (id === S.me.id && !S.local ? ' <span class="muted">(أنت)</span>' : '') + '</li>'; }).join('');
-      return '<div class="players-col col-' + t + '"><h4><span class="team-dot" style="background:' + TEAM_COLORS[t] + '"></span>' + esc(names[t]) + '</h4><ul>' + (list || '<li class="muted" style="background:transparent;border-style:dashed">لسه فاضي</li>') + '</ul></div>';
+      return '<div class="players-col col-' + tm + '"><h4><span class="team-dot" style="background:' + TEAM_COLORS[tm] + '"></span>' + esc(names[tm]) + '</h4><ul>' + (list || '<li class="muted empty">—</li>') + '</ul></div>';
     }).join('') + '</div>';
   }
 
   function viewLobby() {
     var names = [S.setup.names[0], S.setup.names[1]];
     if (S.role === 'client') {
-      var teamBtns = [0, 1].map(function (t) {
-        return '<button class="btn ' + (S.me.team === t ? '' : 'ghost') + '" data-act="pick-team" data-t="' + t + '">' + (t === 0 ? '🟦 ' : '🟥 ') + esc(names[t]) + '</button>';
+      var teamBtns = [0, 1].map(function (tm) {
+        return '<button class="btn team-pick ' + (S.me.team === tm ? '' : 'ghost') + '" data-act="pick-team" data-t="' + tm + '">' + (tm === 0 ? '🟦 ' : '🟥 ') + esc(names[tm]) + '</button>';
       }).join('');
       return '<section class="card code-card reveal">' +
-        '<div class="section-title"><h2>اللوبي</h2>' + statusChip() + '</div>' +
+        '<div class="section-title"><h2>' + t('lobbyTitle') + '</h2>' + statusChip() + '</div>' +
         '<div class="code-big">' + esc(S.room.code) + '</div>' +
-        '<div class="muted small">الأوضة دي — استنى المضيف يبدأ</div>' +
+        '<div class="muted small">' + t('roomThis') + '</div>' +
         playersHTML(names) +
-        '<div class="field" style="margin-top:14px"><label>اختار فريقك</label><div class="team-switch">' + teamBtns + '</div></div>' +
-        '<p class="muted small">لما السؤال يظهر لفريقك، هتلاقي 4 اختيارات على موبايلك. أول واحدة صح تاخد النقط.</p>' +
-        '<button class="btn ghost small" data-act="goto-home" style="margin-top:8px">اخرج من الأوضة</button>' +
+        '<div class="field" style="margin-top:14px"><label>' + t('pickTeamLbl') + '</label><div class="team-switch">' + teamBtns + '</div></div>' +
+        '<p class="muted small">' + t('clientHint') + '</p>' +
+        '<button class="btn ghost small" data-act="goto-home" style="margin-top:8px">' + t('leaveRoom') + '</button>' +
       '</section>';
     }
 
     var sc = S.setup;
-    var selCount = selIds().length;
-    var capacity = selCount * 3;
+    var cats = selCats();
+    var capacity = capacityFor(cats, sc.perTeam, 2);
     var need = sc.perTeam * 2;
-    var canStart = selCount > 0 && capacity >= need;
+    var canStart = cats.length > 0 && capacity >= need;
     var link = location.origin + location.pathname + '?r=' + S.room.code;
-    var perteamBtns = [3, 4, 5].map(function (n) {
-      return '<button class="' + (sc.perTeam === n ? 'on' : '') + '" data-act="setup-perteam" data-n="' + n + '">' + n + ' لكل فريق</button>';
+    var perteamBtns = PER_TEAM_OPTIONS.map(function (n) {
+      return '<button class="' + (sc.perTeam === n ? 'on' : '') + '" data-act="setup-perteam" data-n="' + n + '">' + t('nPerTeam', { n: n }) + '</button>';
     }).join('');
     var powerBtns =
-      '<button class="' + (sc.powerMode === 'all' ? 'on' : '') + '" data-act="setup-power" data-m="all">كل الوسائل مفتوحة</button>' +
-      '<button class="' + (sc.powerMode === 'random3' ? 'on' : '') + '" data-act="setup-power" data-m="random3">٣ عشوائية</button>';
+      '<button class="' + (sc.powerMode === 'all' ? 'on' : '') + '" data-act="setup-power" data-m="all">' + t('powerAll') + '</button>' +
+      '<button class="' + (sc.powerMode === 'random3' ? 'on' : '') + '" data-act="setup-power" data-m="random3">' + t('powerRandom3') + '</button>';
 
     return '<section class="card code-card reveal">' +
-        '<div class="section-title"><h2>الأوضة جاهزة</h2>' + statusChip() + '</div>' +
+        '<div class="section-title"><h2>' + t('roomReady') + '</h2>' + statusChip() + '</div>' +
         '<div class="code-big">' + esc(S.room.code) + '</div>' +
         '<div class="link-text">' + esc(link) + '</div>' +
-        '<div class="btn-row" style="margin-top:10px"><button class="btn small" data-act="copy-link">انسخ اللينك</button></div>' +
+        '<div class="btn-row" style="margin-top:10px"><button class="btn small" data-act="copy-link">' + t('copyLink') + '</button></div>' +
         playersHTML(names) +
-        '<p class="muted small" style="margin-top:8px">صحابك يفتحوا اللينك أو يدخلوا الكود من «انضم بكود» — من غير أي حساب.</p>' +
+        '<p class="muted small" style="margin-top:8px">' + t('lobbyJoinHint') + '</p>' +
       '</section>' +
       '<section class="card">' +
-        '<div class="field"><label>عدد الأسئلة لكل فريق</label><div class="seg">' + perteamBtns + '</div></div>' +
-        '<div class="field"><label>وسائل المساعدة</label><div class="seg">' + powerBtns + '</div></div>' +
-        '<details class="field"><summary style="cursor:pointer;font-weight:800">الفئات (' + selCount + ' مختارة — سعة ' + capacity + ' سؤال)</summary>' +
+        '<div class="field"><label>' + t('qPerTeamLbl') + '</label><div class="seg seg-wrap">' + perteamBtns + '</div></div>' +
+        '<div class="field"><label>' + t('powerupsLbl') + '</label><div class="seg">' + powerBtns + '</div></div>' +
+        '<details class="field"><summary class="details-sum">' + t('catsDetails', { n: cats.length, c: capacity }) + '</summary>' +
           '<div class="btn-row" style="margin:8px 0">' +
-            '<button class="btn ghost small" data-act="cats-all">اختار الكل</button>' +
-            '<button class="btn ghost small" data-act="cats-rand">١٠ عشوائي</button>' +
-            '<button class="btn ghost small" data-act="cats-clear">مسح</button>' +
+            '<button class="btn ghost small" data-act="cats-all">' + t('catsAll') + '</button>' +
+            '<button class="btn ghost small" data-act="cats-rand">' + t('catsRand', { n: 12 }) + '</button>' +
+            '<button class="btn ghost small" data-act="cats-clear">' + t('catsClear') + '</button>' +
           '</div>' + catPickerHTML() +
         '</details>' +
-        '<div class="sticky-cta"><button class="btn block" data-act="room-start" ' + (canStart ? '' : 'disabled') + '>' +
-          (canStart ? 'ابدأ اللعبة 🎯' : 'اختار فئات أكتر (' + need + ' سؤال)') + '</button></div>' +
-        '<button class="btn ghost small" data-act="goto-home" style="margin-top:8px">اقفل الأوضة</button>' +
+        '<div class="sticky-cta"><button class="btn block btn-hero" data-act="room-start" ' + (canStart ? '' : 'disabled') + '>' +
+          (canStart ? t('startGame') : t('needMoreCats', { n: need })) + '</button></div>' +
+        '<button class="btn ghost small" data-act="goto-home" style="margin-top:8px">' + t('closeRoom') + '</button>' +
       '</section>';
   }
 
@@ -634,15 +860,15 @@
       if (!elig.length) return;
       elig.forEach(function (teamIdx) {
         if (S.role === 'client' && teamIdx !== S.me.team) return;
-        var t = st.teams[teamIdx];
-        var has = !!t.powerups[pid];
+        var tm = st.teams[teamIdx];
+        var has = !!tm.powerups[pid];
         var pendingActive = (pid === 'double' && st.pending.double) || (pid === 'rayeh' && st.pending.block);
         var activeNow = (pid === 'etdal3' && c && c.attempts >= 2) || (pid === 'ranna' && c && c.ranna);
         var disabled = !has || pendingActive || activeNow;
         var cls = (pendingActive || activeNow) ? 'hot' : '';
-        html += '<button class="power-btn ' + cls + '" data-act="power" data-team="' + teamIdx + '" data-pid="' + pid + '" ' + (disabled ? 'disabled' : '') + ' title="' + esc(E.POWERUPS[pid].desc) + '">' +
-          '<span class="ic">' + E.POWERUPS[pid].icon + '</span>' + esc(E.POWERUPS[pid].name) +
-          '<small>' + esc(t.name) + ((pendingActive || activeNow) ? ' ✓' : has ? '' : ' — خلصت') + '</small></button>';
+        html += '<button class="power-btn ' + cls + '" data-act="power" data-team="' + teamIdx + '" data-pid="' + pid + '" ' + (disabled ? 'disabled' : '') + ' title="' + esc(pwrDesc(pid)) + '">' +
+          '<span class="ic">' + (PWR_ICON[pid] || '') + '</span>' + esc(pwrName(pid)) +
+          '<small>' + esc(tm.name) + ((pendingActive || activeNow) ? ' ✓' : has ? '' : ' — ' + t('pwrGone')) + '</small></button>';
       });
     });
     return html ? '<div class="powerbar">' + html + '</div>' : '';
@@ -653,38 +879,47 @@
     var showTurn = st.phase === 'board' || st.phase === 'question';
     var line;
     if (st.phase === 'board') {
-      line = 'دور <b>' + esc(st.teams[st.turn].name) + '</b> — اختار فئة';
+      line = t('turnPick', { t: esc(st.teams[st.turn].name) });
     } else if (st.phase === 'question' && st.current) {
-      var why = st.current.reason === 'harami' ? '🥷 حرامي — ' : st.current.reason === 'bomb' ? '💣 بومب — ' : '';
-      line = why + 'الإجابة على <b>' + esc(st.teams[st.current.owner].name) + '</b>';
-    } else if (st.phase === 'result') line = 'النتيجة';
-    else line = 'اللعبة خلصت';
+      var key = st.current.reason === 'harami' ? 'turnHarami' : st.current.reason === 'bomb' ? 'turnBomb' : 'turnAnswer';
+      line = t(key, { t: esc(st.teams[st.current.owner].name) });
+    } else if (st.phase === 'result') line = t('turnResult');
+    else line = t('turnEnded');
 
-    var cards = st.teams.map(function (t, i) {
+    var cards = st.teams.map(function (tm, i) {
       var on = showTurn && active === i;
-      return '<div class="score-team ' + (on ? 'active' : '') + '" style="' + (on ? 'border-color:' + t.color : '') + '">' +
-        '<div class="nm">' + esc(t.name) + '</div>' +
-        '<div class="sc" style="color:' + t.color + '">' + t.score + '</div></div>';
+      return '<div class="score-team ' + (on ? 'active' : '') + '" style="' + (on ? '--tc:' + tm.color : '--tc:' + tm.color) + '">' +
+        '<div class="nm">' + esc(tm.name) + '</div>' +
+        '<div class="sc" style="color:' + tm.color + '">' + tm.score + '</div></div>';
     }).join('');
     return '<div class="turn-line">' + line + '</div><div class="scorebar">' + cards + '</div>';
   }
 
   function boardHTML(st) {
-    var tiles = st.board.map(function (t) {
+    var tiles = st.board.map(function (tl) {
       var dots = '';
-      for (var i = 0; i < t.total; i++) dots += '<span class="dot ' + (i < t.left ? '' : 'off') + '"></span>';
-      var dis = !canControl() || t.left <= 0;
-      return '<button class="tile" data-act="pick" data-id="' + t.id + '" style="background:' + t.color + '" ' + (dis ? 'disabled' : '') + '>' +
-        '<span class="t-ico">' + t.icon + '</span><span class="t-nm">' + esc(t.name) + '</span><span class="t-left">' + dots + '</span></button>';
+      for (var i = 0; i < tl.total; i++) dots += '<span class="dot ' + (i < tl.left ? '' : 'off') + '"></span>';
+      var dis = !canControl() || tl.left <= 0;
+      return '<button class="tile" data-act="pick" data-id="' + tl.id + '" style="--tc:' + tl.color + '" ' + (dis ? 'disabled' : '') + '>' +
+        '<span class="tile-art">' + ART.motif(tl.id, 'tile-motif') + '</span>' +
+        '<span class="tile-foot"><span class="t-nm">' + esc(tl.name) + '</span><span class="t-left">' + dots + '</span></span></button>';
     }).join('');
     var asked = st.asked.reduce(function (a, b) { return a + b; }, 0);
     var total = st.perTeam * st.teams.length;
     return '<div class="reveal">' +
-      '<div class="section-title"><h2>' + (canControl() ? 'اختار فئة' : 'اللوحة') + '</h2><span class="muted small">سؤال ' + (asked + (st.phase === 'board' ? 1 : 0)) + ' من ' + total + '</span></div>' +
-      (canControl() ? '' : '<div class="card" style="text-align:center;font-weight:800;margin-bottom:10px">مستنيين ' + esc(st.teams[st.turn].name) + ' يختاروا فئة 👀</div>') +
+      '<div class="section-title"><h2>' + (canControl() ? t('boardTitle') : t('boardTitleClient')) + '</h2>' +
+      '<span class="muted small">' + t('boardProgress', { a: asked + (st.phase === 'board' ? 1 : 0), b: total }) + '</span></div>' +
+      (canControl() ? '' : '<div class="card waiting-card">' + t('waitingPick', { t: esc(st.teams[st.turn].name) }) + '</div>') +
       powerBarHTML(st, 'pre') +
       '<div class="board-grid">' + tiles + '</div>' +
     '</div>';
+  }
+
+  function posterFor(c, qText) {
+    return ART.poster({
+      id: c.catId, color: c.catColor, icon: c.catIcon, emoji: c.emoji || '',
+      q: c.q, label: c.catName, en: qText || ''
+    });
   }
 
   function questionHTML(st) {
@@ -692,29 +927,32 @@
     if (!c) return '';
     var mc = !S.local;
     var ownerName = st.teams[c.owner].name;
-    var tags = '<span class="tag owner">' + esc(ownerName) + '</span>';
-    if (c.double) tags += '<span class="tag double">×2 دابل</span>';
-    if (c.stealBlocked) tags += '<span class="tag">🙅 ريّح</span>';
-    if (c.reason === 'harami') tags += '<span class="tag harami">🥷 حرامي</span>';
-    if (c.reason === 'bomb') tags += '<span class="tag bomb">💣 بومب</span>';
-    if (c.attempts > 1) tags += '<span class="tag">✌️ ' + c.attemptsLeft + ' محاولات</span>';
-    if (c.y) tags += '<span class="tag">سنة ±1</span>';
+    var tags = '<span class="tag tag-level lvl' + c.d + '">' + levelEmoji(c.d) + ' ' + levelName(c.d) + ' · ' + t('pts', { n: c.points }) + '</span>';
+    if (c.double) tags += '<span class="tag double">' + t('tagDouble') + '</span>';
+    if (c.stealBlocked) tags += '<span class="tag">' + t('tagRaye') + '</span>';
+    if (c.reason === 'harami') tags += '<span class="tag harami">' + t('tagHarami') + '</span>';
+    if (c.reason === 'bomb') tags += '<span class="tag bomb">' + t('tagBomb') + '</span>';
+    if (c.attempts > 1) tags += '<span class="tag">' + t('tagAttempts', { n: c.attemptsLeft }) + '</span>';
+    if (c.y) tags += '<span class="tag">' + t('tagYear') + '</span>';
 
+    var sub = qSub(c);
     var html = '<div class="card q-card reveal">' +
-      '<span class="q-cat" style="background:' + c.catColor + '">' + c.catIcon + ' ' + esc(c.catName) + '</span>' +
-      '<div class="q-meta" style="margin-top:8px">' + tags + '</div>' +
-      '<div class="q-text">' + esc(c.q) + '</div>' +
+      '<div class="q-art-wrap"><img class="q-art" alt="" src="' + posterFor(c) + '">' +
+        '<span class="q-cat-chip" style="background:' + c.catColor + '">' + c.catIcon + ' ' + esc(c.catName) + '</span></div>' +
+      '<div class="q-meta">' + tags + '</div>' +
+      '<div class="q-text">' + esc(qMain(c)) + '</div>' +
+      (sub ? '<div class="q-sub">' + esc(sub) + '</div>' : '') +
       '<div class="timer" id="timerBox"><div class="timer-fill" id="timerFill" style="width:100%"></div></div>' +
-      '<div class="timer-num" id="timerNum">' + Math.ceil(QUESTION_MS / 1000) + ' ث</div>';
+      '<div class="timer-num" id="timerNum">' + t('seconds', { n: Math.ceil(QUESTION_MS / 1000) }) + '</div>';
 
     if (!mc) {
-      html += '<div class="answer-reveal ' + (S.ui.reveal ? '' : 'hidden') + '"><small>الإجابة</small>' + esc(c.a) + '</div>' +
+      html += '<div class="answer-reveal ' + (S.ui.reveal ? '' : 'hidden') + '"><small>' + t('answerLbl') + '</small>' + esc(aMain(c)) + '</div>' +
         '<div class="btn-row" style="margin-top:12px">' +
-          '<button class="btn ghost" data-act="reveal">' + (S.ui.reveal ? 'اخفي الإجابة' : 'اعرض الإجابة') + '</button>' +
+          '<button class="btn ghost" data-act="reveal">' + (S.ui.reveal ? t('revealHide') : t('revealShow')) + '</button>' +
         '</div>' +
         '<div class="btn-row" style="margin-top:10px">' +
-          '<button class="btn ok" data-act="judge" data-v="1">صح ✅</button>' +
-          '<button class="btn bad" data-act="judge" data-v="0">غلط ❌</button>' +
+          '<button class="btn ok" data-act="judge" data-v="1">' + t('judgeOk') + '</button>' +
+          '<button class="btn bad" data-act="judge" data-v="0">' + t('judgeNo') + '</button>' +
         '</div>';
     } else {
       var iAmOwner = S.role === 'client' && S.me.team === c.owner;
@@ -723,23 +961,30 @@
         var elim = c.eliminated.indexOf(i) >= 0;
         var dis = elim || (!hostMode && !iAmOwner) || c.attemptsLeft <= 0;
         return '<button class="option ' + (elim ? 'eliminated' : '') + '" data-act="mc" data-idx="' + i + '" ' + (dis ? 'disabled' : '') + '>' +
-          '<span class="opt-letter">' + LETTERS[i] + '</span><span>' + esc(o) + '</span></button>';
+          '<span class="opt-letter">' + LETTERS[i] + '</span><span class="opt-text">' + esc(optText(o)) + '</span></button>';
       }).join('');
       html += '<div class="options ' + (!hostMode && !iAmOwner ? 'locked' : '') + '">' + opts + '</div>' +
         '<p class="muted small" style="margin:10px 0 0">' +
           (S.role === 'client'
-            ? (iAmOwner ? 'دورك! اختار إجابة واحدة صح.' : 'مستنيين إجابة ' + esc(ownerName) + '…')
-            : 'المضيف: يجاوب من الشاشة أو يسيب الفريق يجاوب من موبايله') +
+            ? (iAmOwner ? t('yourTurn') : t('waitingAnswer', { t: esc(ownerName) }))
+            : t('hostTip')) +
         '</p>';
       if (hostMode) {
         html += '<div class="btn-row" style="margin-top:10px">' +
-          '<button class="btn ok small" data-act="judge" data-v="1">صح يدوي ✅</button>' +
-          '<button class="btn bad small" data-act="judge" data-v="0">غلط يدوي ❌</button>' +
+          '<button class="btn ok small" data-act="judge" data-v="1">' + t('manualOk') + '</button>' +
+          '<button class="btn bad small" data-act="judge" data-v="0">' + t('manualNo') + '</button>' +
         '</div>';
       }
     }
     html += '</div>' + powerBarHTML(st, 'post');
     return html;
+  }
+
+  function resultNote(r) {
+    if (r.reason === 'harami') return r.correct ? t('noteHaramiOk') : t('noteHaramiBad');
+    if (r.reason === 'bomb') return r.correct ? t('noteBombOk') : t('noteBombBad');
+    if (r.correct) return r.double ? t('noteOkDouble') : t('noteOk');
+    return t('noteBad');
   }
 
   function resultHTML(st) {
@@ -748,16 +993,20 @@
     var gains = r.gains.map(function (x) {
       return '<span class="gain ' + (x.delta >= 0 ? 'plus' : 'minus') + '">' + (x.delta >= 0 ? '+' : '') + x.delta + ' — ' + esc(st.teams[x.team].name) + '</span>';
     }).join('');
-    var done = st.asked.every(function (a) { return a >= st.perTeam; }) || st.board.every(function (t) { return t.left <= 0; });
+    var done = st.asked.every(function (a) { return a >= st.perTeam; }) || st.board.every(function (tl) { return tl.left <= 0; });
     var cta = canControl()
-      ? '<button class="btn block" data-act="next">' + (done ? 'النتيجة النهائية 🏁' : 'السؤال اللي بعده ←') + '</button>'
-      : '<div class="muted small">مستنيين المضيف يكمل…</div>';
+      ? '<button class="btn block btn-hero" data-act="next">' + (done ? t('finalResultBtn') : t('nextQ')) + '</button>'
+      : '<div class="muted small">' + t('waitingHostNext') + '</div>';
+    var art = r.emoji
+      ? '<img class="res-art" alt="" src="' + ART.poster({ id: r.catId, color: (CAT[r.catId] && CAT[r.catId].color) || '#25bcec', icon: '❓', emoji: r.emoji, q: r.q }) + '">'
+      : '';
     return '<div class="card result-card reveal">' +
+      art +
       '<div class="result-mark">' + (r.correct ? '✅' : '❌') + '</div>' +
-      '<div class="result-title ' + (r.correct ? 'ok' : 'bad') + '">' + (r.correct ? 'إجابة صح!' : 'إجابة غلط') + '</div>' +
-      '<div class="result-note">' + esc(r.note) + '</div>' +
+      '<div class="result-title ' + (r.correct ? 'ok' : 'bad') + '">' + (r.correct ? t('resultOk') : t('resultBad')) + '</div>' +
+      '<div class="result-note">' + esc(resultNote(r)) + '</div>' +
       '<div class="result-gains">' + (gains || '<span class="gain">0</span>') + '</div>' +
-      '<div class="result-answer">الإجابة الصح: <b>' + esc(r.a) + '</b></div>' +
+      '<div class="result-answer">' + t('answerWas', { a: esc(aMain(r)) }) + '</div>' +
       '<div style="margin-top:16px">' + cta + '</div>' +
     '</div>';
   }
@@ -765,13 +1014,13 @@
   function endedHTML(st) {
     var ws = E.winners(st);
     var tie = ws.length > 1;
-    var title = tie ? 'تعادل! 🤝' : 'كسب ' + esc(st.teams[ws[0]].name) + '! 🏆';
-    var rows = st.teams.map(function (t, i) {
-      return '<div class="end-row ' + (ws.indexOf(i) >= 0 ? 'win' : '') + '"><span>' + esc(t.name) + '</span><span class="sc">' + t.score + '</span></div>';
+    var title = tie ? t('tie') : t('winner', { t: esc(st.teams[ws[0]].name) });
+    var rows = st.teams.map(function (tm, i) {
+      return '<div class="end-row ' + (ws.indexOf(i) >= 0 ? 'win' : '') + '"><span>' + esc(tm.name) + '</span><span class="sc">' + tm.score + '</span></div>';
     }).join('');
     var cta = canControl()
-      ? '<button class="btn block" data-act="play-again">' + (S.local ? 'لعبة جديدة' : 'ارجع للوبي') + '</button>'
-      : '<div class="muted small">مستنيين المضيف يبدأ لعبة جديدة…</div>';
+      ? '<button class="btn block btn-hero" data-act="play-again">' + (S.local ? t('newGame') : t('backToLobby')) + '</button>'
+      : '<div class="muted small">' + t('waitingNewGame') + '</div>';
     return '<div class="card end-card reveal">' +
       '<div class="trophy">' + (tie ? '🤝' : '🏆') + '</div>' +
       '<div class="end-title">' + title + '</div>' +
@@ -782,9 +1031,9 @@
   function viewGame() {
     var st = g();
     if (!st) {
-      return '<div class="card reveal" style="text-align:center;padding:30px">' +
-        '<div class="section-title"><h2>اللعبة</h2>' + statusChip() + '</div>' +
-        '<p class="muted">مستنيين بداية اللعبة من المضيف…</p></div>';
+      return '<div class="card reveal waiting-card">' +
+        '<div class="section-title"><h2>' + t('lobbyTitle') + '</h2>' + statusChip() + '</div>' +
+        '<p class="muted">' + t('connWaitingHost') + '</p></div>';
     }
     var body = '';
     if (st.phase === 'board') body = boardHTML(st);
@@ -806,9 +1055,11 @@
     else if (S.screen === 'game') html = viewGame();
     else html = viewHome();
     v.innerHTML = html;
-    if (S.screen === 'game' && g() && g().phase === 'question') updateTimerDom(g());
+    if (S.screen === 'game' && g() && g().phase === 'question') updateTimerDom();
     var b = $('#themeBtn');
     if (b) b.textContent = document.documentElement.dataset.theme === 'dark' ? '☀️' : '🌙';
+    var sub = $('#brandSub'); if (sub) sub.textContent = t('brandSub');
+    var lb = $('#langBtn'); if (lb) lb.textContent = langLabel();
     bindInputs();
   }
 
@@ -816,11 +1067,9 @@
     Array.prototype.forEach.call(document.querySelectorAll('[data-bind]'), function (el) {
       el.addEventListener('input', function () {
         var bind = el.getAttribute('data-bind');
-        if (bind === 'team-name') {
-          S.setup.names[+el.getAttribute('data-i')] = el.value;
-        } else if (bind === 'join-name') {
-          S.me.name = el.value;
-        } else if (bind === 'join-code') {
+        if (bind === 'team-name') S.setup.names[+el.getAttribute('data-i')] = el.value;
+        else if (bind === 'join-name') S.me.name = el.value;
+        else if (bind === 'join-code') {
           var v = NET.normalizeCode(el.value);
           S.joinCode = v;
           if (el.value !== v) el.value = v;
@@ -837,6 +1086,7 @@
     switch (act) {
       case 'goto-home': if (ev.preventDefault) ev.preventDefault(); leaveToHome(); break;
       case 'theme': toggleTheme(); break;
+      case 'lang': cycleLang(); break;
       case 'start-local': S.local = true; S.role = 'host'; S.screen = 'setup'; render(); break;
       case 'open-join': S.joinCode = ''; S.screen = 'join'; render(); break;
       case 'create-room': createRoom(); break;
@@ -852,13 +1102,18 @@
       }
       case 'cats-all': CATS.forEach(function (c) { S.setup.cats[c.id] = 1; }); render(); break;
       case 'cats-clear': S.setup.cats = {}; render(); break;
-      case 'cats-rand': S.setup.cats = randCats(S.screen === 'lobby' ? 10 : Math.max(8, Math.ceil((S.setup.perTeam * (S.local ? S.setup.teamCount : 2)) / 3))); render(); break;
+      case 'cats-rand': {
+        var teams = S.screen === 'lobby' ? 2 : S.setup.teamCount;
+        var need = S.setup.perTeam * teams;
+        var n = S.screen === 'lobby' ? Math.max(10, Math.ceil(need / 3)) : Math.max(8, Math.ceil(need / 3));
+        S.setup.cats = randCats(Math.min(n, CATS.length)); render(); break;
+      }
       case 'setup-start': startLocalMatch(); break;
       case 'room-start': startRoomMatch(); break;
       case 'copy-link': {
         var link = location.origin + location.pathname + '?r=' + S.room.code;
         if (navigator.clipboard && navigator.clipboard.writeText) {
-          navigator.clipboard.writeText(link).then(function () { toast('اتنسخ اللينك ✓'); }, function () { toast(link); });
+          navigator.clipboard.writeText(link).then(function () { toast(t('linkCopied')); }, function () { toast(link); });
         } else toast(link);
         break;
       }
@@ -875,9 +1130,12 @@
 
   /* ---------------- boot ---------------- */
   function boot() {
-    var saved = 'light';
-    try { saved = localStorage.getItem('qa3da-theme') || 'light'; } catch (e) {}
-    applyTheme(saved === 'dark' ? 'dark' : 'light');
+    var savedTheme = 'light';
+    try { savedTheme = localStorage.getItem('qa3da-theme') || 'light'; } catch (e) {}
+    applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
+    var savedLang = 'mix';
+    try { savedLang = localStorage.getItem('qa3da-lang') || 'mix'; } catch (e) {}
+    applyLang(savedLang);
 
     try {
       var params = new URLSearchParams(location.search);

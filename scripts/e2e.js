@@ -106,27 +106,46 @@ class Page {
     };
 
     /* ---------- local game ---------- */
-    console.log('local game:');
+    console.log('home + language:');
     const a = await newPage();
     await a.goto(BASE + '/');
     check('home renders', (await a.ev('document.querySelectorAll("#view .mode").length')) === 3);
     check('title ok', (await a.ev('document.title')).includes('قعدة'));
-    check('stats show 45 categories', (await a.ev('document.body.innerText')).includes('45'));
+    check('stats show 48 categories', (await a.ev('document.body.innerText')).includes('48'));
+    check('every mode has art icon', (await a.ev('document.querySelectorAll(".mode-ico").length')) === 3);
 
+    // language cycle: mix -> en -> ar -> mix
+    check('default lang is mix (rtl)', (await a.ev('document.documentElement.dataset.lang')) === 'mix' && (await a.ev('document.documentElement.dir')) === 'rtl');
+    await a.click('[data-act="lang"]');
+    check('lang cycles to en (ltr)', (await a.ev('document.documentElement.dataset.lang')) === 'en' && (await a.ev('document.documentElement.dir')) === 'ltr');
+    check('english UI renders', (await a.ev('document.body.innerText')).includes('Play locally'));
+    await a.click('[data-act="lang"]');
+    check('lang cycles to ar', (await a.ev('document.documentElement.dataset.lang')) === 'ar' && (await a.ev('document.documentElement.dir')) === 'rtl');
+    await a.click('[data-act="lang"]');
+    check('lang back to mix', (await a.ev('document.documentElement.dataset.lang')) === 'mix');
+
+    console.log('local game:');
     await a.click('[data-act="start-local"]');
     await a.waitFor('!!document.querySelector("[data-act=setup-start]")', 5000, 'setup view');
     check('setup view renders', true);
+    check('per-team options offer big counts', (await a.ev('document.querySelectorAll(".seg-wrap button").length')) >= 7);
+    check('category picker shows art', (await a.ev('document.querySelectorAll(".cat-pick .mini-motif").length')) > 0);
     await a.click('[data-act="cats-rand"]');
     await sleep(200);
     check('start enabled after quick pick', !(await a.ev('document.querySelector("[data-act=setup-start]").disabled')));
     await a.click('[data-act="setup-start"]');
     await a.waitFor('document.querySelectorAll(".board-grid .tile").length > 0', 5000, 'board');
     check('board tiles rendered', (await a.ev('document.querySelectorAll(".board-grid .tile").length')) > 0);
+    check('board tiles have SVG motifs', (await a.ev('document.querySelectorAll(".tile .tile-motif").length')) > 0);
 
     let ended = false;
-    for (let step = 0; step < 20 && !ended; step++) {
+    for (let step = 0; step < 30 && !ended; step++) {
       await a.click('.board-grid .tile:not([disabled])');
       await a.waitFor('!!document.querySelector(".q-text")', 5000, 'question');
+      if (step === 0) {
+        check('question has image art (data-uri svg)', (await a.ev('(document.querySelector(".q-art")||{}).src||""')).startsWith('data:image/svg+xml'));
+        check('question shows difficulty level + points', (await a.ev('!!document.querySelector(".tag-level")')));
+      }
       await a.click('[data-act="reveal"]');
       await a.waitFor('!document.querySelector(".answer-reveal").classList.contains("hidden")', 3000, 'answer reveal');
       await a.click('[data-act="judge"][data-v="1"]');
@@ -136,7 +155,7 @@ class Page {
       ended = await a.ev('!!document.querySelector(".end-card")');
     }
     check('local game reaches end screen', ended);
-    check('end screen has winner text', /كسب|تعادل/.test(await a.ev('document.body.innerText')));
+    check('end screen has winner text', /كسب|تعادل|wins|Tie/.test(await a.ev('document.body.innerText')));
     check('no js exceptions (local)', a.exceptions.length === 0, a.exceptions.join(' | '));
     a.close();
 
@@ -156,7 +175,7 @@ class Page {
     check('join screen prefilled from link', (await client.ev('document.querySelector("[data-bind=join-code]").value')) === code);
     await client.ev('(function(){var e=document.querySelector("[data-bind=join-name]"); e.value="أحمد"; e.dispatchEvent(new Event("input",{bubbles:true}));})()');
     await client.click('[data-act="join-submit"]');
-    await client.waitFor('document.body.innerText.includes("اللوبي")', 20000, 'client lobby');
+    await client.waitFor('!!document.querySelector(".code-big") && !!document.querySelector(".players")', 20000, 'client lobby');
     await host.waitFor('document.querySelector(".players").innerText.includes("أحمد")', 15000, 'host sees player');
     check('client joined, host sees player name', true);
     check('client online chip', await client.ev('!!document.querySelector("#connChip.online")'));
@@ -170,7 +189,8 @@ class Page {
     await host.waitFor('!!document.querySelector(".q-text")', 5000, 'host question');
     await client.waitFor('!!document.querySelector(".q-text")', 15000, 'client question');
     check('question synced to client', true);
-    check('client sees 4 options', (await client.ev('document.querySelectorAll(".option").length')) === 4);
+    check('client sees answer options (2 or 4)', (await client.ev('document.querySelectorAll(".option").length')) >= 2);
+    check('client sees question art', (await client.ev('(document.querySelector(".q-art")||{}).src||""')).startsWith('data:image/svg+xml'));
 
     const clientCanAnswer = await client.ev('document.querySelectorAll(".option:not([disabled])").length > 0');
     check('client on active team can answer', clientCanAnswer);
