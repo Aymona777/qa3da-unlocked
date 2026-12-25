@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>قعدة — لعبة أسئلة جماعية، كل الفئات مفتوحة</title>
+  <meta name="description" content="قعدة: لعبة أسئلة جماعية مصرية. كل الفئات مفتوحة، من غير حساب، العب على جهاز واحد أو أونلاين مع صحابك بكود أوضة.">
+  <meta name="theme-color" content="#25bcec">
+  <meta name="color-scheme" content="light dark">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%2325bcec'/%3E%3Ctext x='32' y='45' font-size='36' text-anchor='middle' font-family='Arial' font-weight='900' fill='%23032331'%3E%D9%82%3C/text%3E%3C/svg%3E">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="#" data-act="goto-home" aria-label="قعدة - الرئيسية">
+        <span class="brand-badge">ق</span>
+        <span>
+          <div class="brand-name">قعدة</div>
+          <div class="brand-sub">لعبة أسئلة — كل الفئات مفتوحة</div>
+        </span>
+      </a>
+      <div class="top-actions">
+        <button class="icon-btn" type="button" data-act="theme" id="themeBtn" aria-label="تبديل الوضع الليلي">🌙</button>
+      </div>
+    </header>
+
+    <main id="view"></main>
+
+    <div id="toast" class="toast hidden"></div>
+  </div>
+
+  <script src="vendor/mqtt.min.js"></script>
+  <script src="engine.js"></script>
+  <script src="net.js"></script>
+  <script src="data/egypt.js"></script>
+  <script src="data/world.js"></script>
+  <script src="data/screen.js"></script>
+  <script src="data/packs1.js"></script>
+  <script src="data/packs2.js"></script>
+  <script src="data/packs3.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

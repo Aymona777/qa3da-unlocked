@@ -1,0 +1,13 @@
+{
+  "name": "qa3da-unlocked",
+  "version": "1.0.0",
+  "private": true,
+  "description": "قعدة — لعبة أسئلة جماعية مصرية: كل الفئات مفتوحة، من غير حساب، أونلاين بكود أوضة، مع باكدجات Dexter وHarry Potter وMarvel وغيرها.",
+  "scripts": {
+    "dev": "node scripts/serve.js",
+    "test": "node test/engine.test.js && node scripts/validate-data.js",
+    "validate": "node scripts/validate-data.js",
+    "deploy": "vercel deploy --prod --yes"
+  },
+  "license": "MIT"
+}
